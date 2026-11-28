@@ -326,9 +326,24 @@ StartOwners = npt.NDArray[np.int64]
 #          0.05 s after it.
 #   Meaning: the root-mean-square level of the mix of the two channels in the frame less the level of the frame before it (0 if
 #            it is lower), in the units of the samples as read from the file; 0 or more; the start is moved to the frame
-#            with the largest.
+#            with the largest. Since the sixth round of feature 047 the mix is first filtered to the start's band (``BandSamples``).
 #   Made by: ``note_onsets._waveform_rise``.
 WaveformRises = npt.NDArray[np.float64]
+
+# BandNotes: the notes of the band of each start, on which the start is placed on the waveform.
+#   Shape: ``(picked, 84)``: one row for each start picked from the rise, in time order, one column for each of the 84 notes in note
+#          order (or ``(84,)``: one row).
+#   Meaning: true for a note whose rise in the start's 60 ms window is at least half of the largest rise of any note in that window
+#            (the notes that began); all false when no note rose (the start is then placed on the whole mix).
+#   Made by: ``note_onsets.band_notes`` (from rows of ``NoteRises``).
+BandNotes = npt.NDArray[np.bool_]
+
+# BandSamples: the mix of the two channels around one start, filtered to the start's band.
+#   Shape: ``(samples,)``: the samples of the stretch searched for the start, in time order.
+#   Meaning: the mix ``(left + right) / 2`` with every frequency further than one semitone from each note of the band removed (in
+#            the Fourier transform of the stretch, padded on both sides), in the units of the samples as read from the file.
+#   Made by: ``note_onsets._band_mix``.
+BandSamples = npt.NDArray[np.float64]
 
 # SemitoneLevels: the level of each semitone from C3 to G#7 in each short frame of the waveform (feature 047, fifth round: the trills).
 #   Shape: ``(levels, 57)``: one row for each frame of 2048 samples, the frames 256 samples apart (about 6 ms at 44.1 kHz); the columns are

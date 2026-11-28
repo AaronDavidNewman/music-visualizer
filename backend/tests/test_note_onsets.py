@@ -214,6 +214,71 @@ def test_refine_starts_refuses_channels_that_do_not_match_or_are_not_numbers_and
             no.refine_starts([0.5], silence, silence, rate)
 
 
+# --- sixth round: the band of the notes that began ----------------------------------------------------------------------------
+
+A3 = 24  # the analysis column of 220 Hz (column 0 is A1, 55 Hz)
+
+
+def test_the_band_holds_the_notes_that_rose_at_least_half_as_much_as_the_most():
+    rises = np.zeros((3, 84))
+    rises[0, [10, 20, 30]] = [4.0, 2.0, 1.9]  # 2.0 is exactly half: in; 1.9 is not
+    rises[1, 50] = 0.1
+    notes = no.band_notes(rises)
+    assert notes.dtype == np.bool_ and notes.shape == (3, 84)
+    assert np.flatnonzero(notes[0]).tolist() == [10, 20] and np.flatnonzero(notes[1]).tolist() == [50]
+    assert not notes[2].any()  # nothing rose: no band
+    assert no.band_notes(np.zeros((0, 84))).shape == (0, 84)
+
+
+@pytest.mark.parametrize("rises", [np.zeros(84), np.zeros((2, 80)), np.full((2, 84), -1.0), np.full((2, 84), np.nan), "abc", None])
+def test_band_notes_refuse_rises_that_are_not_rows_of_note_rises(rises):
+    with pytest.raises(ValueError):
+        no.band_notes(rises)
+
+
+def test_the_band_mix_keeps_the_notes_of_the_band_and_removes_the_rest():
+    t = np.arange(RATE) / RATE
+    low, high = 6000 * np.sin(2 * np.pi * 220.0 * t), 6000 * np.sin(2 * np.pi * 2000.0 * t)
+    channel = (low + high).astype(np.int16)
+    notes = np.zeros(84, dtype=bool)
+    notes[A3] = True
+    got = no._band_mix(channel, channel, RATE, 10000, 20000, notes)
+    assert got.shape == (10000,)
+    rms = lambda x: float(np.sqrt(np.mean(x**2)))
+    assert rms(got - low[10000:20000]) < 0.05 * rms(low)  # the 220 Hz tone is kept (but for the leak of a finite stretch: about 3 %)
+    assert abs(np.corrcoef(got, high[10000:20000])[0, 1]) < 0.01  # and nothing of the 2000 Hz one is left
+
+
+def tone_after_click(click=0.93, tone=1.0):
+    """A loud 20 ms burst of noise at ``click`` seconds and a 220 Hz tone from ``tone`` seconds, in 2 s: left and right the same."""
+    x = np.zeros(2 * RATE)
+    i = int(round(click * RATE))
+    x[i : i + int(0.02 * RATE)] += 20000 * np.random.default_rng(5).uniform(-1, 1, int(0.02 * RATE))
+    j = int(round(tone * RATE))
+    t = np.arange(int(0.5 * RATE)) / RATE
+    x[j : j + t.size] += 6000 * np.sin(2 * np.pi * 220.0 * t) * np.exp(-t * 3)
+    x = np.clip(x, -32768, 32767).astype(np.int16)
+    return x, x
+
+
+def test_a_start_is_placed_on_the_rise_of_its_band_not_on_a_louder_event_nearby():
+    left, right = tone_after_click()
+    whole = no.refine_starts([1.0], left, right, RATE)
+    assert abs(whole[0] - 0.93) < 0.015  # the whole mix rises most at the click
+    notes = np.zeros((1, 84), dtype=bool)
+    notes[0, A3] = True
+    banded = no.refine_starts([1.0], left, right, RATE, notes)
+    assert abs(banded[0] - 1.0) < 0.015  # the band of the tone rises at the tone
+    assert np.array_equal(no.refine_starts([1.0], left, right, RATE, np.zeros((1, 84), dtype=bool)), whole)  # no note: the whole mix
+
+
+@pytest.mark.parametrize("notes", [np.zeros((2, 84), dtype=bool), np.zeros((1, 80), dtype=bool), np.zeros((1, 84)), np.zeros(84, dtype=bool)])
+def test_refine_starts_refuses_bands_that_are_not_one_row_of_true_and_false_for_each_start(notes):
+    left, right = tone_after_click()
+    with pytest.raises(ValueError):
+        no.refine_starts([1.0], left, right, RATE, notes)
+
+
 # --- the whole path: analysis windows and waveform -----------------------------------------------------------------------------
 
 
@@ -305,7 +370,7 @@ def test_a_trill_makes_fewer_starts_and_the_bass_notes_around_it_still_start():
     got = no.onset_starts(windows, channel, channel, RATE)
     inside = lambda starts: starts[(starts > 1.55) & (starts < 2.7)]
     assert len(inside(got)) < len(inside(plain))
-    for at in (0.25, 0.75, 1.25, 2.25, 2.75, 3.25):  # the bass notes but the one at 1.75 s: inside a trill a start is placed on the whole waveform, here a louder trill note
+    for at in (0.25, 0.75, 1.25, 2.25, 2.75, 3.25):  # the bass notes but the one at 1.75 s (inside the trill it is not asserted)
         assert np.abs(got - at).min() < 0.01
     bass = trill_over_bass(trill=False)
     assert np.allclose(no.onset_starts(windows_of(bass), bass, bass, RATE), 0.25 + 0.5 * np.arange(7), atol=0.01)  # no trill: nothing left out

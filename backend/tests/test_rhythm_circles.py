@@ -416,15 +416,16 @@ def test_channels_that_do_not_match_are_refused_and_the_extra_notes_setting_is_n
 
 
 def test_the_starts_are_placed_on_the_waveform_not_left_at_the_middle_of_their_window():
-    # real audio: a loud burst begins at 0.70 s and another at 1.30 s; the starts that the windows give are the middle of their window (0.69 s and 1.29 s), the ones placed on the waveform are on the bursts
+    # real audio: a loud 440 Hz burst begins at 0.70 s and an 880 Hz one at 1.30 s; the starts that the windows give are the middle of their window (0.69 s and 1.29 s), the ones placed on the waveform are on the bursts
+    # (the windows name the notes of the bursts, A4 and A5, columns 36 and 48: since the sixth round a start is placed on the band of the notes that rose)
     windows = silent(40)
-    windows[11:20, 40] = 1.0
-    windows[21:30, 45] = 1.0
+    windows[11:20, 36] = 1.0
+    windows[21:30, 48] = 1.0
     x = np.zeros(int(44100 * 2.5))
-    for at in (0.70, 1.30):
+    for at, frequency in ((0.70, 440.0), (1.30, 880.0)):
         i = int(at * 44100)
         t = np.arange(8000) / 44100
-        x[i : i + 8000] += 8000 * np.sin(2 * np.pi * 440 * t) * np.exp(-t * 9)
+        x[i : i + 8000] += 8000 * np.sin(2 * np.pi * frequency * t) * np.exp(-t * 9)
     channel = x.astype(np.int16)
     placed = no.onset_starts(windows, channel, channel, 44100)
     middle = starts_of(windows)

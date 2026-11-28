@@ -215,3 +215,29 @@ Measured offline (60 ms windows, points as in Decision 15, Extra notes 4, limit 
 **Measured** (`tools/verify_votes.py`, `verify_votes-output-5.txt`; first tempo within 10% of the target for the starts after 10 s, in brackets within 3%): `sonata.wav` 97% (3% band 51%), `almost2.wav` 97% (32%), `piano-108bpm.wav` 100% (82%), `piano2-108bpm.wav` 100% (91%), `piano-120bpm.wav` 90% (90%), `Thunderer.wav` 100% (94%), `WMTS.wav` 92% (84%), `turnyourlove.wav` 88% (66%), `02_Mean_.wav` 32% (32%). In the fourth round (limit 20): 97%, 67%, 100%, 100%, 75%, 76%, 100%, 100% and 84% within 10%, and Thunderer 58% within 3%.
 
 **Caveats.** Every value (the trill score 0.2, the widening, 2 starts, limit 40, the meter rule) was chosen on these nine files. The meter is only recognized from rhythms that the other reading fits worse: even 6/8 eighths at 120 (1/6 and 1/3 s) are also a sixteenth and an eighth of 88 within the 20 ms tolerance. Syncopated pop (`02_Mean_.wav`, about 105) is read as a beat of 140 divided in 3 (its dotted eighths are whole beats there); a listener decides the meter over several bars from where the strong beats fall, which is the next idea (the meter from the strong low starts, or over a longer stretch).
+
+## Decision 19 - A start placed on the band of the notes that began (2026-11-28, sixth round)
+
+**Problem.** In the first 4 s of `Thunderer.wav` (a loud tutti in eighth notes, about 125 bpm) the tempo went 120, 76, then 100, and 100 held until 7.6 s. The windows picked from the rise were a clean grid (1.35, 1.59, 1.83, 2.31, 2.61, 2.79, 3.03 ... s, 0.24 s apart), but their placement on the whole mix moved some of them by 50 to 90 ms (2.31 to 2.223 s, 3.03 to 2.978 s): the largest rise of the whole mix near them was another event. With the 20 ms fit, 120 and 124 stopped fitting. Then a quiet stretch (3.9 to 4.7 s, no start) and a trill (4.74 to 5.46 s) left few starts, and as each start takes only one vote from each tempo, 100 held. `verify_votes.py` only counted the starts after 10 s, so the openings had never been measured; it now prints the share from 2 to 10 s as well.
+
+**Decision.** For each pick, the **band** is the notes whose rise in its window is at least half of the window's largest rise (`BAND_SHARE = 0.5`, the rule of the Energy graphs; 2 to 7 notes a start), each from one semitone below to one semitone above the note (`BAND_WIDTH = 1`). The mix of the stretch searched, with 4096 samples more on each side (`BAND_PAD`), goes through a Fourier transform, every frequency outside the bands is set to 0, and it is turned back (a filter that shifts nothing in time); the level and its rise are then measured as before (frames of 512 samples every 128, from 0.10 s before to 0.05 s after). A start whose window has no rise (none in practice: a pick always rises) is placed on the whole mix. Since the trills' notes make no rise, a start inside a trill is now placed on the notes below it: in the fifth round that alone measured worse, but with the band as a whole it measures better.
+
+**Alternatives measured** (scratch experiment that reproduced the app's placement exactly; first tempo within 10% of the target for the starts after 10 s, mean of the nine files, worst file, and Thunderer from 2 to 10 s):
+
+| Placement | Mean | Worst | Thunderer 2-10 s |
+|---|---|---|---|
+| whole mix, -100/+50 ms (fifth round) | 88.8% | 45% | 30% |
+| whole mix, -40/+40 ms | 94.9% | 83% | 75% |
+| whole mix, -50/+20 ms | 93.9% | 73% | 65% |
+| keep the window's time unless the largest rise is 1.25 / 1.5 times the next | 91.3% / 84.1% | 64% / 36% | 38% / 33% |
+| **band, -100/+50 ms** | **95.1%** | **73%** | **95%** |
+| band, -40/+40 ms | 96.5% | 88% | 80% |
+| band, -80/+40 ms | 95.5% | 74% | 95% |
+| band half a semitone / two semitones wide | 94.1% / 89.5% | 81% / 62% | 45% / 95% |
+| band of the notes rising 30% / 70% of the most | 87.9% / 94.4% | 57% / 79% | 85% / 65% |
+
+Every band variant beat the whole mix; the differences between them are within what the voting does with small changes (`piano-108bpm.wav` moved from 62% to 100% between neighbouring variants), so the plain band was kept: one idea and no new value tuned.
+
+**Measured** (`verify_votes-output-6.txt`, limit 40, within 10% after 10 s, in brackets within 3%, then from 2 to 10 s): `sonata.wav` 96% (50%), 82%; `almost2.wav` 97% (65%), 57%; `piano-108bpm.wav` 100% (100%), 94%; `piano2-108bpm.wav` 100% (93%), 100%; `piano-120bpm.wav` 100% (100%), 90%; `Thunderer.wav` 100% (78%), 95%; `WMTS.wav` 92% (84%), 0%; `turnyourlove.wav` 99% (83%), 72%; `02_Mean_.wav` 73% (73%), 8%. Before (fifth round with the B-weighting of feature 048): 96 (53), 65; 98 (60), 64; 100 (82), 94; 100 (91), 100; 96 (96), 90; 100 (97), 30; 85 (78), 0; 78 (65), 72; 45 (45), 42. Thunderer now reaches 116 to 128 by 1.6 to 2.3 s and stays at 120 to 128.
+
+**Caveats.** Worse: Thunderer within 3% (97% to 78%), the opening of `02_Mean_.wav` (42% to 8%) and of `almost2.wav` (64% to 57%). `WMTS.wav` is 0% from 2 to 10 s either way. The filter's sharp edges smear a sudden attack a little in time, and a band of bass notes alone has a level that wobbles within 512-sample frames (a cycle of A1 is 18 ms). Chosen on the same nine files as every other value.

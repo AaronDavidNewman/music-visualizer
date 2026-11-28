@@ -8,9 +8,9 @@ For ``backend/audio/sonata.wav`` (about 116 beats per minute, in groups of three
 about 90) and the three computer-made piano files (``piano-108bpm.wav``, ``piano2-108bpm.wav``, ``piano-120bpm.wav``, steady at the tempo in the name) it makes what a job makes:
 read the file, analyze it with the fixed 60 ms step, apply the noise floor, then find the starts of the notes (the rise of the note strengths of the 60 ms windows placed on the waveform:
 ``note_onsets``, fourth round of feature 047; the frame rate and the Extra notes play no part), vote with the time resolution of 40 ms (``rhythm_circles.START_RESOLUTION``) and rank
-the tempos. It prints, for each file and for the vote limits 5, 10, 20 and 100: the number of starts, the share of the starts after the first 10 seconds at which the first
-or the second tempo is within 10 % of the target, the share for the first tempo alone, how many times the first tempo changes, and a hash of the vote table together
-with whether a second run gives the same hash.
+the tempos. It prints, for each file and for the vote limits 10, 20, 40 and 100: the number of starts, the share of the starts after the first 10 seconds at which the first
+tempo is within 10 % (and 3 %) of the target, the same share for the starts from 2 to 10 seconds (the opening, since the sixth round, whose starts are placed on the band
+of the notes that began), how many times the first tempo changes, and a hash of the vote table together with whether a second run gives the same hash.
 
 Arrays (the shapes and meanings are those of ``backend/app/services/array_types.py``):
     * ``note_windows()`` returns ``NoteStrengths`` ``(windows, 88)``: the strength of each note in each 60 ms window of the file, after the noise floor.
@@ -72,14 +72,16 @@ def report(name: str, target: float) -> None:
         leading = leading_tempos(starts, resolution, limit)
         again = leading_tempos(starts, resolution, limit)
         late = starts >= 10.0
+        early = (starts >= 2.0) & (starts < 10.0)  # the opening (sixth round): the first 2 s are left out, the votes need a few starts
         raw = leading[:, 0]
         average = average_tempos(raw)  # the outer circle of Rhythm Circles: the straight average of the last 5 first tempos
         share = lambda tempos, tolerance: float((np.abs(tempos - target) <= tolerance * target)[late].mean()) if late.any() else float("nan")
+        opening = float((np.abs(raw - target) <= 0.1 * target)[early].mean()) if early.any() else float("nan")
         triple = float((leading[late, 1] == 3).mean()) if late.any() else float("nan")
         changes = int((np.diff(raw) != 0).sum()) if len(raw) > 1 else 0
         digest = hashlib.sha256(leading.tobytes()).hexdigest()[:12]
         print(
-            f"   limit {limit:3d}: first tempo within 10% of target {share(raw, 0.1):5.0%} (within 3% {share(raw, 0.03):5.0%}), averaged {share(average, 0.1):5.0%}, "
+            f"   limit {limit:3d}: first tempo within 10% of target {share(raw, 0.1):5.0%} (within 3% {share(raw, 0.03):5.0%}), from 2 to 10 s {opening:5.0%}, averaged {share(average, 0.1):5.0%}, "
             f"beats in 3 {triple:5.0%}, first tempo changes {changes:4d}, hash {digest}, second run identical: {np.array_equal(leading, again)}"
         )
     leading = leading_tempos(starts, resolution, DEFAULT_VOTE_LIMIT)

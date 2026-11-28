@@ -45,7 +45,8 @@ Pipeline overview:
                  ``(frames,)``: the place of each frame in the local energy peak, 0 to 1. Done before AVERAGE.
                * RHYTHM: ``local_peaks.measure_local_peaks()`` then ``rhythm_circles.rhythm_angles()`` (which asks
                  ``note_onsets.onset_starts()`` for the starts of the notes (the rise of the note strengths of the 60 ms ANALYZE windows
-                 without the notes of the trills that ``trills.find_trills()`` finds, placed on the waveform of the two channels),
+                 without the notes of the trills that ``trills.find_trills()`` finds, placed on the waveform of the two channels filtered
+                 to the band of the notes that began),
                  then ``leading_tempos()`` (the votes of both meters with the last 2 starts, the meter and its leading tempo),
                  ``average_tempos()`` and ``vote_series()`` for the average and the raw best-voted tempo) -
                  ``CircleAngles`` ``(frames, 6)``: the angle of each ring in each frame. Needs only the ANALYZE windows
@@ -131,7 +132,8 @@ Pipeline overview:
       DRAW:
         1. ``note_onsets.onset_starts()`` - ``StartTimes`` ``(starts,)`` (the trills: ``trills.find_trills()`` - ``TrillSpans`` ``(spans, 3)``
            from ``SemitoneLevels`` ``(levels, 57)`` and ``TrillScores`` ``(windows,)``; the starts of the notes: ``OnsetRises`` ``(windows,)``
-           without the notes of the trills, the peaks of the rise, each placed on the waveform: ``RawSamples`` ``(samples,)``), then
+           without the notes of the trills, the peaks of the rise, each placed on the waveform filtered to the band of its notes:
+           ``BandNotes`` ``(picked, 84)``, ``BandSamples`` ``(samples,)`` from ``RawSamples`` ``(samples,)``), then
            ``tempo_votes.leading_tempos()`` - ``MeterTempos`` ``(starts, 2)`` (``vote_tempos()`` for each meter with the last 2 starts:
            ``MeterVotes`` ``(starts, 2, 18)``, then ``meter_tempos()``), ``tempo_votes.average_tempos()`` -
            ``AveragedTempos`` ``(starts,)`` and ``tempo_votes.vote_series()`` - ``CircleSeries`` ``(starts, 4)``; ``rhythm_circles.peak_series()`` - ``CircleSeries`` ``(peaks, 2)``; both turned

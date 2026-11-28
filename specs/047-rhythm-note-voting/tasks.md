@@ -217,3 +217,9 @@ All 45 tasks done. Differences from the plan, none of them a change of the rule:
 - [X] T056 Tests: new `backend/tests/test_trills.py` (synthetic trill over a bass), trill tests in `test_note_onsets.py`, fifth-round tests in `test_tempo_votes.py`.
 - [X] T057 Frontend: `DEFAULT_VOTE_LIMIT = 40`, the Vote limit and Rhythm Circles help (and the stale "Extra notes" in the latter); tests.
 - [X] T058 Documents: README, spec Revision (fifth round), research Decision 18, data-model, contract, `tools/verify_votes.py` (nine files, `leading_tempos`), `verify_votes-output-5.txt`, `full-run-5.txt`, `baseline-failures-after-5.txt`.
+
+## Sixth round (2026-11-28): a start placed on the band of the notes that began
+
+- [X] T059 `note_onsets.py`: `band_notes()`, `_band_mix()`, the `notes` argument of `_waveform_rise`, `refine_starts` and `_refine`; `start_moments()` places each pick on its band (`BAND_SHARE`, `BAND_WIDTH`, `BAND_PAD`); aliases `BandNotes`, `BandSamples` in `array_types.py`; `image_types.py` overview.
+- [X] T060 Tests in `backend/tests/test_note_onsets.py`: the band's notes, the band mix (a 220 Hz tone kept, a 2000 Hz one removed), a start placed on its tone rather than on a louder click 70 ms before, refusals.
+- [X] T061 Documents: spec Revision (sixth round), research Decision 19, README, `tools/verify_votes.py` (the share from 2 to 10 s), `verify_votes-output-6.txt`, `full-run-6.txt`.
