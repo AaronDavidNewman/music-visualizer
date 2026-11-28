@@ -13,7 +13,7 @@ const EXPECTED: Record<string, string[]> = {
   decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance"],
   "decay-exp": [...COMMON_TOP, "decay-rate", "extra-notes", "note-layout", "peak-distance"],
   "polar-chords": [...COMMON_TOP, "polar-notes", "extra-notes", "note-layout", "peak-distance"],
-  "energy-graphs": [...COMMON_TOP], // no setting of its own, and the data is not smoothed
+  "energy-graphs": [...COMMON_TOP, "half-life"], // feature 048: the Decay half-life; the data is not smoothed
   "chromatic-decay": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "peak-distance"],
   "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance"], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance"], // the controls of Chromatic Decay (feature 039)
@@ -22,7 +22,7 @@ const EXPECTED: Record<string, string[]> = {
 };
 
 describe("the groups", () => {
-  it("are the eighteen groups of the data model, with their titles and controls in order", () => {
+  it("are the nineteen groups of the data model, with their titles and controls in order", () => {
     expect(GROUPS.map((g) => [g.id, g.title, [...g.controls]])).toEqual([
       ["analysis", "Analysis", ["window-size", "frame-rate"]],
       ["colormap", "Colormap", ["colormap"]],
@@ -36,6 +36,7 @@ describe("the groups", () => {
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
       ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
       ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
+      ["energy-graphs", "Energy graphs", ["half-life"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["obj-export", "3D export", ["export-obj"]],
       ["note-layout", "Note layout", ["note-layout"]],
@@ -57,7 +58,7 @@ describe("the groups", () => {
 describe("the groups shown for each image type", () => {
   it.each(TYPES)("are, for %s, in this order: the top group, Colormap, Image type, the type's group, Image smoothing", (type) => {
     const want = ["analysis", "colormap", "image-type"];
-    if (type !== "energy-graphs") want.push(type); // Energy graphs has no group of its own
+    want.push(type); // every type has a group of its own (Energy graphs since feature 048)
     if (SEVEN.includes(type)) want.push("held-notes"); // feature 044: the seven pictures that take the n loudest notes
     if (type === "contour" || type === "chromatic-wireframe") want.push("obj-export"); // feature 045: the two pictures with the 3D export
     if (type === "decay" || type === "decay-exp" || type === "polar-chords") want.push("note-layout");
@@ -344,9 +345,14 @@ describe("the Polar chords group (feature 032)", () => {
   });
 });
 
-describe("the groups of Energy graphs (feature 034)", () => {
-  it("are only the top group, Colormap and Image type: no group of its own, no layout, peaks or smoothing", () => {
-    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type"]);
+describe("the groups of Energy graphs (features 034 and 048)", () => {
+  it("are the top group, Colormap, Image type and its own group with the Decay half-life: no layout, peaks or smoothing", () => {
+    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs"]);
+    expect(groupOf("half-life", "energy-graphs")).toBe("energy-graphs");
+  });
+
+  it("show the Decay half-life for no other type", () => {
+    for (const type of TYPES.filter((t) => t !== "energy-graphs")) expect(groupOf("half-life", type), type).toBeUndefined();
   });
 
   it("add no group to any other type and take no control of any other type", () => {
@@ -416,7 +422,7 @@ describe("the groups of Rhythm Circles (features 038 and 047)", () => {
       expect(groupsFor(type), type).not.toContain("rhythm-circles");
       expect(groupOf("vote-limit", type), type).toBeUndefined();
     }
-    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type"]);
+    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs"]);
     expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks"]);
   });
 });

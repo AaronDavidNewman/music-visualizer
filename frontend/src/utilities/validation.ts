@@ -216,7 +216,7 @@ export function isPolarType(imageType: string): boolean {
   return imageType === "polar-chords";
 }
 
-/** Whether the picture is Energy graphs (feature 034): a running histogram of the notes with two data sets. It has no setting of its own and uses neither the grid settings, the layout nor the beat. */
+/** Whether the picture is Energy graphs (feature 048, first feature 034): the recent notes as 84 piano-key boxes in two rows, colored by how strongly and how often each note started lately. Its one setting is the Decay half-life; it uses neither the grid settings, the layout nor the beat. */
 export function isEnergyType(imageType: string): boolean {
   return imageType === "energy-graphs";
 }
@@ -424,6 +424,24 @@ export function validateVoteLimit(value: string | number): string | null {
 /** The readout beside the slider and the summary item: the number. */
 export function formatVoteLimit(value: number): string {
   return String(value);
+}
+
+/** Decay half-life of Energy graphs (feature 048): the seconds in which the recent value of a note halves, from 0.25 to 10 in steps of 0.25. */
+export const HALF_LIFE_RANGE = { min: 0.25, max: 10, step: 0.25 } as const;
+export const DEFAULT_HALF_LIFE = 2.5; // measured on the sample files: the best contrast
+
+const halfLifeMessage = `The decay half-life must be a number of seconds from ${HALF_LIFE_RANGE.min} to ${HALF_LIFE_RANGE.max} in steps of ${HALF_LIFE_RANGE.step}.`;
+
+/** Returns an error message, or null when Decay half-life is a number from 0.25 to 10 in steps of 0.25 (the backend's message). */
+export function validateHalfLife(value: string | number): string | null {
+  const n = parseNumber(value);
+  const ok = Number.isFinite(n) && n >= HALF_LIFE_RANGE.min && n <= HALF_LIFE_RANGE.max && Number.isInteger(n / HALF_LIFE_RANGE.step);
+  return ok ? null : halfLifeMessage;
+}
+
+/** The readout beside the slider and the summary item: "2.5 s". */
+export function formatHalfLife(value: number): string {
+  return `${value} s`;
 }
 
 /** The readout beside the slider and the summary item: "8 notes". */

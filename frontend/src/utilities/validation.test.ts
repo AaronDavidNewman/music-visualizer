@@ -915,3 +915,27 @@ describe("the Vote limit of Rhythm Circles (feature 047)", () => {
     expect(peakSettingsShown("rhythm-circles", false)).toBe(true);
   });
 });
+
+import { DEFAULT_HALF_LIFE, HALF_LIFE_RANGE, formatHalfLife, validateHalfLife } from "./validation";
+
+describe("the Decay half-life of Energy graphs (feature 048)", () => {
+  const message = "The decay half-life must be a number of seconds from 0.25 to 10 in steps of 0.25.";
+
+  it("is 0.25 to 10 seconds in steps of 0.25, 2.5 by default", () => {
+    expect(HALF_LIFE_RANGE).toEqual({ min: 0.25, max: 10, step: 0.25 });
+    expect(DEFAULT_HALF_LIFE).toBe(2.5);
+  });
+
+  it.each([0.25, 0.5, 2.5, "2.5", 7.75, 10])("accepts %j", (v) => {
+    expect(validateHalfLife(v)).toBeNull();
+  });
+
+  it.each([0, 0.2, 0.3, 10.25, -1, "", "abc", Number.NaN])("refuses %j with the message of the server", (v) => {
+    expect(validateHalfLife(v)).toBe(message);
+  });
+
+  it("reads out in seconds", () => {
+    expect(formatHalfLife(2.5)).toBe("2.5 s");
+    expect(formatHalfLife(10)).toBe("10 s");
+  });
+});

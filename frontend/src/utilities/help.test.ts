@@ -504,3 +504,25 @@ describe("the Spirograph help (feature 046)", () => {
     expect(extraNotesHelp).toContain("never more than 8");
   });
 });
+
+import { halfLifeHelp } from "./help";
+
+describe("the help of Energy graphs (feature 048)", () => {
+  it("describes the keyboard of recent notes, the starts, the decay, the peak and the sections", () => {
+    for (const piece of [
+      "Energy graphs: the notes played lately, as a keyboard of 84 bars seen in three dimensions, in two rows of 42",
+      "the black-key notes (C#, D#, F#, G#, A#) a little shorter",
+      "the same note starts as Rhythm Circles finds, with trills left out",
+      "halves every Decay half-life seconds, each note on its own",
+      "the level the strongest note reaches in one frame out of ten",
+      "a soft passage is boosted and still visible but not as bright as a loud one",
+      "Only the Decay half-life and the colormap apply",
+    ]) expect(imageTypeHelp).toContain(piece);
+    expect(imageTypeHelp).not.toContain("softmax");
+  });
+
+  it("explains the Decay half-life setting", () => {
+    expect(halfLifeHelp).toContain("0.25 to 10 seconds in steps of 0.25 (default 2.5)");
+    expect(halfLifeHelp).toContain("Only used by Energy graphs");
+  });
+});

@@ -61,7 +61,8 @@ from .decay import DEFAULT_DECAY_AMOUNTS, DEFAULT_DECAY_RATE, check_decay_amount
 from .chromatic_decay import CHROMATIC_TYPES, check_chromatic_rate, circle_points as chromatic_points, write_chromatic_frames
 from .chromatic_wireframe import write_wireframe_frames
 from .decay_exp import circle_points as decay_exp_points
-from .energy_graphs import EnergyGraphData, write_energy_frames
+from .energy_graphs import write_energy_frames
+from .recent_notes import RecentNoteData
 from .polychord import DEFAULT_POLYCHORD_SETTINGS, PolychordData, PolychordSettings, check_polychord_settings, write_polychord_frames
 from .rhythm_circles import RhythmData, write_rhythm_frames
 from .spirograph import DEFAULT_SPIROGRAPH_SETTINGS, SpirographSettings, check_spirograph_settings, write_spirograph_frames
@@ -223,7 +224,7 @@ def write_frames(
     wave_count: int = DEFAULT_WAVE_COUNT,
     decay_amounts: tuple[float, float, float, float] = DEFAULT_DECAY_AMOUNTS,
     polar_notes: int = DEFAULT_POLAR_NOTES,
-    energy: EnergyGraphData | None = None,
+    energy: RecentNoteData | None = None,
     rhythm: RhythmData | None = None,
     polychord: PolychordData | None = None,
     polychord_settings: PolychordSettings = DEFAULT_POLYCHORD_SETTINGS,
@@ -303,10 +304,12 @@ def write_frames(
     140 pixels across, that shows the distance from the local peak of the current frame and of the frames before it
     (feature 036); without one there is no target.
 
-    ``image_type="energy-graphs"`` draws a running histogram of the notes with two data sets, the rank points and the
-    quasi-decibel amplitudes (see ``energy_graphs``), from ``energy``, the totals of every frame made by
-    ``energy_graphs.frame_energy`` (required for this type, ignored by the others; it must have one frame for each row
-    of ``frames``). Only the colormap applies; every other setting is checked and ignored.
+    ``image_type="energy-graphs"`` draws the recent notes as 84 piano-key boxes in two rows seen in three dimensions,
+    colored by how strongly and how often each note started lately (see ``energy_graphs`` and ``recent_notes``,
+    feature 048), from ``energy``, the ``RecentNoteData`` of every frame made by ``recent_notes.recent_note_data``
+    (required for this type, ignored by the others; it must have one frame for each row of ``frames``). Only the
+    colormap applies here (the Decay half-life is used when ``energy`` is made); every other setting is checked and
+    ignored.
 
     ``image_type="chromatic-wireframe"`` draws the points of ``chromatic-decay`` (the same simulation, with the same
     decay rate, whole number 1 to 10, and threshold) as a ridge plot in three dimensions (see ``chromatic_wireframe``):
@@ -423,7 +426,7 @@ def write_frames(
         if export_obj:  # the 3D files of the same points (feature 045)
             write_wireframe_obj(points, colormap, directory / OBJ_FOLDER, beat)
         return
-    # a histogram of two data sets, made from ``energy`` (the rest of the settings above are checked and not used)
+    # the recent notes as 3D piano keys, made from ``energy`` (the rest of the settings above are checked and not used)
     if image_type == "energy-graphs":
         if energy is None:
             raise ValueError("The energy graphs need the energy data.")

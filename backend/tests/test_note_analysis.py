@@ -328,3 +328,47 @@ def test_chunking_does_not_change_overlapping_windows(monkeypatch):
     assert chunked.frames.shape == whole.frames.shape
     assert np.array_equal(whole.frames, chunked.frames)
     assert np.array_equal(whole.starts, chunked.starts)
+
+
+# --- the B-weighting (feature 048's revision) ----------------------------------------------------------------------------------
+
+
+def test_the_b_weighting_matches_the_standard_table():
+    from app.services.note_analysis import b_weighting
+
+    # IEC 651, B-weighting at the octave-band centres (dB)
+    table = {31.5: -17.1, 63.0: -9.3, 125.0: -4.2, 250.0: -1.3, 500.0: -0.3, 1000.0: 0.0, 2000.0: -0.1, 4000.0: -0.7, 8000.0: -2.9}
+    got = b_weighting(list(table))
+    for (frequency, want), value in zip(table.items(), got):
+        assert value == pytest.approx(want, abs=0.15), frequency
+
+
+def test_the_note_weights_turn_the_bass_down_and_leave_the_middle_alone():
+    from app.services.note_analysis import note_weights
+
+    weights = note_weights()
+    assert weights.shape == (88,)
+    assert weights[0] == pytest.approx(10 ** (-10.7 / 20), abs=0.01)  # A1, 55 Hz
+    assert (np.diff(weights[:53]) > 0).all() and int(np.argmax(weights)) == 53  # rising up to about 1 kHz (C#6)
+    assert np.abs(weights[48:61] - 1.0).max() < 0.01  # about 1 from A5 to A6 (the ear is most sensitive there)
+    assert 0.9 < weights[72] < 0.95 and weights[87] < weights[72]  # and a little less again higher up: A7 and the top note
+
+
+def test_the_analysis_multiplies_each_note_by_its_weight():
+    from app.services.note_analysis import NoteBinAnalyzer
+
+    analyzer = NoteBinAnalyzer(44100, 4096)
+    t = np.arange(4096) / 44100
+    for note in (0, 24, 48):
+        frequency = analyzer.bin_indices[note] * 44100 / 4096  # exactly on the bin the note reads
+        tone = 0.5 * np.sin(2 * np.pi * frequency * t)
+        got = analyzer.analyze(tone, tone)[note]
+        assert got == pytest.approx(0.5 * 4096 / 2 * analyzer.weights[note], rel=1e-6)
+
+
+def test_b_weighting_refuses_frequencies_that_are_not_above_zero():
+    from app.services.note_analysis import b_weighting
+
+    for bad in ([0.0], [-5.0], [float("nan")]):
+        with pytest.raises(ValueError):
+            b_weighting(bad)

@@ -3,7 +3,14 @@
 For each window the left and right channels are transformed with a real FFT and
 their magnitude spectra are averaged. Each of 88 notes (55 Hz, rising one
 semitone at a time) then reads the spectrum at position
-``int((window_size / sample_rate) * note_frequency)``.
+``int((window_size / sample_rate) * note_frequency)``, and is weighted by how
+sensitive the ear is at its frequency: the **B-weighting** curve (IEC 651), about
+-10.7 dB at A1 (55 Hz), -5 dB at A2, -1.7 dB at A3, -0.2 dB at C5, about 0 dB from A5 to A6 and
+a little less above (-0.5 dB at A7) (``b_weighting()``, ``note_weights()``). Low sounds are heard as quieter than
+high sounds of the same energy; B-weighting models music at moderate listening
+levels and turns the bass down less than A-weighting (which models quiet sounds).
+Every picture and measurement that reads the note strengths reads them weighted
+(feature 048's revision; the beat and the trills read the waveform itself).
 
 Order of operations:
     1. Read the file - ``read_wav()`` - two channels of ``RawSamples`` ``(samples,)`` (a mono file gives the same
@@ -20,7 +27,8 @@ Order of operations:
     5. Transform each window - ``NoteBinAnalyzer._note_values()`` - a real FFT of each channel; the two magnitude
        spectra are averaged.
     6. Read the 88 notes - ``NoteBinAnalyzer._note_values()`` - the average spectrum at the bin of each note's
-       frequency: ``NoteStrengths`` ``(windows, 88)``.
+       frequency, times the note's B-weighting gain (``NoteWeights`` ``(88,)``, from ``note_weights()``):
+       ``NoteStrengths`` ``(windows, 88)``.
     7. Return everything (steps 2 to 7 are inside ``analyze_channels()``) - ``analyze_channels()`` - an
        ``AnalysisResult`` with the strengths, the window starts, the step and the sample rate (``analyze_wav()`` reads
        the file first, then does steps 2 to 7).
@@ -36,7 +44,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from .array_types import ArrayLike, NoteFrequencies, NoteStrengths, RawSamples, Samples, WindowPositions, WindowStarts, WindowTimes
+from .array_types import ArrayLike, NoteFrequencies, NoteStrengths, NoteWeights, RawSamples, Samples, WindowPositions, WindowStarts, WindowTimes
 
 NOTE_COUNT = 88
 BASE_FREQUENCY = 55.0
@@ -58,6 +66,36 @@ def note_frequencies() -> NoteFrequencies:
     return BASE_FREQUENCY * 2.0 ** (np.arange(NOTE_COUNT) / 12)
 
 
+def b_weighting(frequencies: ArrayLike) -> NoteWeights:
+    """The B-weighting of the given frequencies, in decibels: a float64 array of the same shape.
+
+    The curve of IEC 651 (the ear's sensitivity at moderate levels), normalised to 0 dB at 1 kHz:
+    ``R(f) = 12194^2 f^3 / ((f^2 + 20.6^2) sqrt(f^2 + 158.5^2) (f^2 + 12194^2))``, ``20 log10(R(f)) + 0.17``.
+
+    Arrays:
+        ``frequencies``: ``ArrayLike`` ``(n,)`` - frequencies in hertz, above 0.
+
+    Returns:
+        ``NoteWeights`` ``(n,)`` - the weighting of each frequency in decibels (negative below about 1 kHz).
+    """
+    f = np.asarray(frequencies, dtype=np.float64)
+    if f.size and (not np.isfinite(f).all() or f.min() <= 0):
+        raise ValueError("The frequencies must be finite numbers above 0.")
+    f2 = f * f
+    response = (12194.0**2 * f**3) / ((f2 + 20.6**2) * np.sqrt(f2 + 158.5**2) * (f2 + 12194.0**2))
+    return 20.0 * np.log10(response) + 0.17
+
+
+def note_weights() -> NoteWeights:
+    """The factor each of the 88 note strengths is multiplied by: the B-weighting of its frequency as an amplitude ratio.
+
+    Returns:
+        ``NoteWeights`` ``(88,)`` - ``10 ** (b_weighting(f) / 20)`` for each note frequency: about 0.29 for A1 (55 Hz),
+        0.56 for A2, 0.97 for C5, about 1.0 from A5 to A6 (most at about 1 kHz), 0.94 for A7 and 0.69 for the top note (8.4 kHz).
+    """
+    return 10.0 ** (b_weighting(note_frequencies()) / 20.0)
+
+
 class NoteBinAnalyzer:
     """Turns one window of left/right audio into 88 note values.
 
@@ -65,6 +103,7 @@ class NoteBinAnalyzer:
         ``frequencies``: ``NoteFrequencies`` ``(88,)`` - the frequency in hertz of each note.
         ``bin_indices``: ``Indices`` ``(88,)`` - the index into the spectrum of a window (its FFT bin) that each note
             reads: ``int((window_size / sample_rate) * frequency)``.
+        ``weights``: ``NoteWeights`` ``(88,)`` - the B-weighting factor each note's strength is multiplied by.
     """
 
     def __init__(self, sample_rate: float, window_size: int) -> None:
@@ -81,6 +120,7 @@ class NoteBinAnalyzer:
         self.sample_rate = sample_rate
         self.window_size = int(window_size)
         self.frequencies = note_frequencies()
+        self.weights = note_weights()
         self.bin_indices = np.array(
             [int((self.window_size / sample_rate) * f) for f in self.frequencies], dtype=np.intp
         )
@@ -135,11 +175,12 @@ class NoteBinAnalyzer:
 
         Returns:
             ``NoteStrengths`` ``(..., 88)`` - for each window (each row of the buffers) the strength of each of the 88
-            notes: the average of the two channels' magnitude spectra at the bin of each note.
+            notes: the average of the two channels' magnitude spectra at the bin of each note, times the note's
+            B-weighting factor.
         """
         left_mag = np.abs(np.fft.rfft(left, n=self.window_size, axis=-1))
         right_mag = np.abs(np.fft.rfft(right, n=self.window_size, axis=-1))
-        return ((left_mag + right_mag) / 2)[..., self.bin_indices]
+        return ((left_mag + right_mag) / 2)[..., self.bin_indices] * self.weights
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import app.routers.jobs as jobs
+from app.services.note_analysis import note_weights
 from app.services.image_types import IMAGE_TYPES
 from app.services.noise_floor import NOISE_FLOOR
 
@@ -83,7 +84,8 @@ def test_the_same_note_only_50_db_below_is_not_cut(client, given):
     job_of(client, audio(-50.0), image_type="contour")
     frames = given[0]
     middle = frames[frames.shape[0] // 2]
-    assert middle[FAINT] > 0 and middle[FAINT] == pytest.approx(db(-50.0) * middle[LOUD], rel=0.02)
+    weights = note_weights()  # the strengths are B-weighted: G5 is turned down a little less than C5
+    assert middle[FAINT] > 0 and middle[FAINT] == pytest.approx(db(-50.0) * middle[LOUD] * weights[FAINT] / weights[LOUD], rel=0.02)
 
 
 def test_the_note_just_above_the_floor_is_kept_and_just_under_it_is_cut(client, given):

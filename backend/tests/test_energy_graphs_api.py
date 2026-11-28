@@ -1,37 +1,24 @@
-"""The ``energy-graphs`` image type through ``POST /api/jobs``: the type, the ignored settings, real tones, silence (feature 034)."""
+"""The ``energy-graphs`` image type through ``POST /api/jobs`` (feature 048): the type, the Decay half-life setting, real notes,
+silence and the ignored settings."""
 
 import io
-import math
 
 import numpy as np
 import pytest
 from PIL import Image
 
+from app.services import energy_graphs as eg
+from app.services.colormaps import lookup_table
 from app.services.image_types import IMAGE_TYPES
 
 from .frame_size import HEIGHT, WIDTH
-from .test_energy_graphs_rendering import PLOT_HEIGHT, bar_height
-from .test_jobs_api import SR, client, leftovers, note_tone, wav_bytes  # noqa: F401
+from .test_jobs_api import SR, client, leftovers, wav_bytes  # noqa: F401
 from .test_peak_tile_colors_api import post
 from .test_resolution_api import tiny
 
 TYPE_MESSAGE = f"The image type must be one of {', '.join(IMAGE_TYPES)}."
-A3, E4 = 24, 31  # notes 24 and 31 of the 84 (A1 is 0)
-WINDOW = 4096
-STEP = 2646.0  # the windows are 60 ms apart whatever the frame rate (feature 043)
-FRAME = 4410  # a frame at the 10 frames a second of ``post``, in samples
-SAMPLES = 3 * SR
-CHECKED = 20  # the frame whose bars are checked: every window it counts lies wholly inside the file, so holds a whole, identical tone (it is bin centred, so any start does)
-
-
-def windows_to(frame):
-    """How many windows a frame counts: those that start before its end (the windows start at k * STEP)."""
-    return math.ceil((frame + 1) * FRAME / STEP - 1e-9)
-
-
-WINDOWS = windows_to(CHECKED)
-assert (WINDOWS - 1) * STEP + WINDOW <= SAMPLES
-FREQUENCY, AMPLITUDE = 0, 1  # the two data sets of the histogram
+HALF_LIFE_MESSAGE = "The decay half-life must be a number of seconds from 0.25 to 10 in steps of 0.25."
+LAYOUT = eg._Layout(WIDTH, HEIGHT)
 
 
 def energy(client, data=None, **fields):
@@ -48,101 +35,103 @@ def frames(client, job):
     return [picture(client, job, i) for i in range(job["frame_count"])]
 
 
-def two_tones(second=0.2, seconds=3.0):
-    """A3 at 0.4 and E4 at ``second``, both in the centre of the spectrum position of their note, (3 seconds)."""
-    return wav_bytes((0.4 * note_tone(A3, seconds) + second * note_tone(E4, seconds))[:SAMPLES])
+def notes(seconds=3.0, every=0.5, first=0.25, frequency=440.0):
+    """A4 (440 Hz) as a struck note every ``every`` seconds from ``first``, then silence to ``seconds``."""
+    x = np.zeros(int(SR * seconds))
+    for at in np.arange(first, seconds - 1.0, every):
+        i, m = int(round(at * SR)), int(0.45 * SR)
+        t = np.arange(m) / SR
+        x[i : i + m] += 0.3 * np.sin(2 * np.pi * frequency * t) * np.exp(-t * 6)
+    return wav_bytes(x)
 
 
-def softmax(totals):
-    """The softmax of the totals divided by their largest, with the smallest value of the data set taken off every one (the smallest bar has no height)."""
-    largest = max(totals)
-    x = [t / largest for t in totals]
-    total = sum(math.exp(v) for v in x)
-    shares = [math.exp(v) / total for v in x]
-    return [s - min(shares) for s in shares]
-
-
-def heights(image):
-    background = image[2, 2]
-    return [[bar_height(image, note, data_set, background) for note in range(84)] for data_set in (FREQUENCY, AMPLITUDE)]
-
-
-def expected_heights(second):
-    """The bars of the last frame of ``two_tones(second)`` from the totals worked out by hand: ``WINDOWS`` windows, A3 and E4 ranked 84 and 83, 1 and the ratio of decibels."""
-    ranks = [0.0] * 84
-    ranks[A3], ranks[E4] = 84 * WINDOWS, 83 * WINDOWS
-    amplitude = [0.0] * 84
-    amplitude[A3] = float(WINDOWS)
-    amplitude[E4] = WINDOWS * math.log10(second * 2048) / math.log10(0.4 * 2048)  # an exact-bin tone of amplitude A reads A * 4096 / 2
-    frequency, amp = softmax(ranks), softmax(amplitude)
-    tallest = max(max(frequency), max(amp))
-    return [[round(PLOT_HEIGHT * s / tallest) for s in shares] for shares in (frequency, amp)]
+def top_color(image, note):
+    x, y = LAYOUT.top_center(note)
+    return image[y, x].tolist()
 
 
 # --- choosing it --------------------------------------------------------------------------------------------------------------
 
 
-def test_energy_graphs_is_the_fifth_image_type_and_the_message_lists_it():
-    assert IMAGE_TYPES[4] == "energy-graphs" and len(IMAGE_TYPES) == 10  # Chromatic Decay, Rhythm Circles and Chromatic Wireframe and Polychord follow
-    assert "polar-chords, energy-graphs" in TYPE_MESSAGE
+def test_energy_graphs_is_still_the_fifth_image_type():
+    assert IMAGE_TYPES[4] == "energy-graphs" and "polar-chords, energy-graphs" in TYPE_MESSAGE
 
 
-@pytest.mark.parametrize("name", ["energy_graphs", "energygraphs", "Energy-Graphs", "energy-graphs ", "energy-", "ENERGY-GRAPHS", ""])
-def test_a_name_that_is_not_exactly_energy_graphs_is_refused_with_the_ten_names(client, name):
+@pytest.mark.parametrize("name", ["energy_graphs", "Energy-Graphs", "energy-graphs ", ""])
+def test_a_name_that_is_not_exactly_energy_graphs_is_refused(client, name):
     r = post(client, tiny(), image_type=name)
     assert r.status_code == 400 and r.json()["detail"] == TYPE_MESSAGE
     assert leftovers() == []
 
 
-def test_it_is_accepted_and_echoed_and_the_response_has_no_new_field(client):
+def test_it_is_accepted_and_echoes_the_default_half_life_like_every_type(client):
     energy_job = energy(client, tiny())
     polar_job = post(client, tiny(), image_type="polar-chords")
     assert energy_job.status_code == 200, energy_job.text
     job = energy_job.json()
-    assert job["image_type"] == "energy-graphs"
-    assert set(job) == set(polar_job.json())  # no new response field
-    assert job["frame_count"] == polar_job.json()["frame_count"] and job["window_count"] == polar_job.json()["window_count"]
+    assert job["image_type"] == "energy-graphs" and job["half_life"] == 2.5
+    assert polar_job.json()["half_life"] == 2.5
+    assert set(job) == set(polar_job.json())  # the same fields for every type
 
 
 def test_the_frames_are_png_pictures_of_the_usual_size(client):
-    job = energy(client, two_tones(seconds=1.0)).json()
+    job = energy(client, notes(seconds=1.5)).json()
     for i in range(job["frame_count"]):
         r = client.get(job["frame_url_template"].replace("{index}", str(i)))
         assert r.headers["content-type"] == "image/png"
         assert Image.open(io.BytesIO(r.content)).size == (WIDTH, HEIGHT)
 
 
-# --- the two data sets with real tones -----------------------------------------------------------------------------------------
+# --- the Decay half-life --------------------------------------------------------------------------------------------------------
 
 
-def test_the_last_frame_is_the_softmax_of_the_totals_of_all_windows_above_the_smallest_for_both_data_sets(client):
-    job = energy(client, two_tones()).json()
-    assert job["window_count"] > WINDOWS
-    last = heights(picture(client, job, CHECKED))
-    for got, want in zip(last, expected_heights(0.2)):
-        assert max(abs(g - w) for g, w in zip(got, want)) <= 2
+@pytest.mark.parametrize("value, echoed", [("0.25", 0.25), ("2.5", 2.5), ("10", 10.0), ("7.75", 7.75)])
+def test_a_half_life_in_its_range_is_accepted_and_echoed(client, value, echoed):
+    r = energy(client, tiny(), half_life=value)
+    assert r.status_code == 200, r.text
+    assert r.json()["half_life"] == echoed
 
 
-def test_the_tallest_bar_is_the_same_height_in_every_frame_with_a_sound(client):
-    job = energy(client, two_tones()).json()
-    for image in frames(client, job):
-        assert max(max(h) for h in heights(image)) == PLOT_HEIGHT
+@pytest.mark.parametrize("value", ["0", "0.2", "0.3", "10.25", "abc", "", "nan", "-1"])
+def test_any_other_half_life_is_refused_before_the_file_is_read_for_every_type(client, value):
+    for image_type in ("energy-graphs", "contour"):
+        r = post(client, b"not a wav file", image_type=image_type, half_life=value)
+        assert r.status_code == 400 and r.json()["detail"] == HALF_LIFE_MESSAGE
+    assert leftovers() == []
 
 
-def test_the_amplitude_data_set_shows_what_the_rank_data_set_cannot(client):
-    # E4 is always the second loudest, so its rank total is 83/84 of A3's however faint it is; its amplitude total is not
-    quiet = energy(client, two_tones(second=0.04)).json()
-    last = heights(picture(client, quiet, CHECKED))
-    frequency_ratio = last[FREQUENCY][E4] / last[FREQUENCY][A3]
-    amplitude_ratio = last[AMPLITUDE][E4] / last[AMPLITUDE][A3]
-    assert amplitude_ratio < frequency_ratio - 0.03
-    for got, want in zip(last, expected_heights(0.04)):
-        assert max(abs(g - w) for g, w in zip(got, want)) <= 2
+def test_a_shorter_half_life_fades_the_notes_sooner(client):
+    data = notes(seconds=5.0, every=0.5)
+    quick_job = energy(client, data, half_life="0.25").json()
+    quick = frames(client, quick_job)
+    slow = frames(client, energy(client, data, half_life="10").json())
+    table = lookup_table(quick_job["colormap"]).astype(int)
+    row = lambda rgb: int(np.abs(table - np.asarray(rgb)).sum(axis=1).argmin())  # the place in the colormap of a color
+    a4 = 36
+    # 1.1 s after the last note (at 3.75 s) a quarter-second half-life has faded A4 nearly to the first color; ten seconds have not
+    assert row(top_color(quick[48], a4)) < 26
+    assert row(top_color(slow[48], a4)) > 128
+    assert not all(np.array_equal(a, b) for a, b in zip(quick, slow))
+
+
+# --- real notes -------------------------------------------------------------------------------------------------------------------
+
+
+def test_a_note_lights_its_bar_when_it_starts_and_a_note_that_never_starts_keeps_the_first_color(client):
+    job = energy(client, notes(seconds=4.0)).json()
+    images = frames(client, job)
+    first = lookup_table(job["colormap"])[0].tolist()
+    a4 = 36
+    assert top_color(images[0], a4) == first  # before the first note
+    lit = [top_color(image, a4) != first for image in images[3:25]]
+    assert all(lit)
+    for image in images:
+        assert top_color(image, 0) == first and top_color(image, 83) == first  # A1 and G#8 never sound
 
 
 def test_the_same_file_and_settings_make_identical_frames(client):
-    first = frames(client, energy(client, two_tones(seconds=1.0)).json())
-    second = frames(client, energy(client, two_tones(seconds=1.0)).json())
+    first = frames(client, energy(client, notes(seconds=1.5)).json())
+    second = frames(client, energy(client, notes(seconds=1.5)).json())
     assert all(np.array_equal(a, b) for a, b in zip(first, second))
 
 
@@ -150,11 +139,12 @@ def test_the_same_file_and_settings_make_identical_frames(client):
 
 
 @pytest.mark.parametrize("seconds", [0.0023, 0.5])
-def test_a_silent_file_or_one_shorter_than_a_window_gives_pictures_without_bars(client, seconds):
+def test_a_silent_file_or_one_shorter_than_a_window_has_every_bar_in_the_first_color(client, seconds):
     job = energy(client, wav_bytes(np.zeros(int(SR * seconds)))).json()
     assert job["frame_count"] >= 1
     image = picture(client, job, 0)
-    assert all(h == 0 for data_set in heights(image) for h in data_set)
+    first = lookup_table(job["colormap"])[0].tolist()
+    assert all(top_color(image, note) == first for note in range(84))
 
 
 SETTINGS = [
@@ -163,13 +153,14 @@ SETTINGS = [
     {"note_layout": "spiral"},
     {"polar_notes": "7", "decay_rate": "2"},
     {"peak_distance": "500", "beat_coloring": "true"},
+    {"vote_limit": "10"},
 ]
 
 
 @pytest.mark.parametrize("fields", SETTINGS)
 def test_the_settings_that_do_not_apply_are_accepted_and_change_nothing(client, fields):
-    plain = frames(client, energy(client, two_tones(seconds=1.0)).json())
-    other = energy(client, two_tones(seconds=1.0), **fields)
+    plain = frames(client, energy(client, notes(seconds=1.5)).json())
+    other = energy(client, notes(seconds=1.5), **fields)
     assert other.status_code == 200, other.text
     assert all(np.array_equal(a, b) for a, b in zip(plain, frames(client, other.json())))
 
@@ -180,8 +171,8 @@ def test_a_setting_that_is_not_allowed_is_refused_as_for_every_type(client):
     assert leftovers() == []
 
 
-def test_the_colormap_decides_the_colors(client):
-    one = energy(client, two_tones(seconds=1.0), colormap="viridis").json()
-    two = energy(client, two_tones(seconds=1.0), colormap="hot").json()
-    assert not np.array_equal(picture(client, one, 2), picture(client, two, 2))
-    assert picture(client, one, 2)[2, 2].tolist() != picture(client, two, 2)[2, 2].tolist()
+def test_the_colormap_decides_the_colors_of_the_bars_not_of_the_background(client):
+    one = energy(client, notes(seconds=1.5), colormap="viridis").json()
+    two = energy(client, notes(seconds=1.5), colormap="hot").json()
+    assert top_color(picture(client, one, 0), 10) != top_color(picture(client, two, 0), 10)
+    assert picture(client, one, 0)[2, WIDTH - 3].tolist() == picture(client, two, 0)[2, WIDTH - 3].tolist() == list(eg.BACKGROUND)

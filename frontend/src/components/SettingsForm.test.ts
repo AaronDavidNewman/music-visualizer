@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import SettingsForm from "./SettingsForm.vue";
 import formSource from "./SettingsForm.vue?raw";
 import { COLORMAPS, DEFAULT_COLORMAP, IMAGE_TYPES as ALL_IMAGE_TYPES } from "../utilities/validation";
-import { voteLimitHelp } from "../utilities/help";
+import { halfLifeHelp, voteLimitHelp } from "../utilities/help";
 
 const IMAGE_TYPE_VALUES = ALL_IMAGE_TYPES.map((t) => t.value as string);
 import {
@@ -372,7 +372,7 @@ describe("the groups of the chosen image type (Story 2)", () => {
 
 
   it("keeps the groups of the types in one list, shown by the group model", () => {
-    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
+    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
     for (const removed of ["circleUnit", "circleRadius", "circleResize", "circleMemory", "circleNotes", "blendWidth"]) expect(formSource, removed).not.toContain(removed);
   });
 
@@ -814,16 +814,7 @@ describe("the page for Polar Chords (feature 032)", () => {
   });
 });
 
-describe("the page for Energy graphs (feature 034)", () => {
-  it("shows only Analysis, Colormap and Image type, with no control of its own", async () => {
-    const groups = groupsOf(await renderType("energy-graphs"));
-    expect(groups.map((g) => [g.id, g.title, g.controls])).toEqual([
-      ["analysis", "Analysis", TOP],
-      ["colormap", "Colormap", ["colormap"]],
-      ["image-type", "Image type", ["image-type"]],
-    ]);
-  });
-
+describe("the page for Energy graphs (features 034 and 048)", () => {
   it("has none of the controls of the other types and no Data smoothing or Image smoothing", async () => {
     const html = await renderType("energy-graphs");
     for (const id of ["polar-notes", "note-layout", "beat-coloring", "peak-distance", "threshold", "notes", "blend-width", "resolution", "interpolate", "gaussian", "circle-unit", "decay-rate", "wave-count", "smoothing", "smoothing-window"]) {
@@ -890,7 +881,7 @@ describe("the page for Chromatic Decay (feature 035)", () => {
     expect(formSource).toContain("validateChromaticRate(chromaticRate.value)");
     expect(formSource).toMatch(/!decayRateError\.value &&\s+!chromaticRateError\.value &&/); // an invalid rate blocks Create frames
     expect(formSource).toContain('(inTypeGroup("chromatic-decay-rate") && !!chromaticRateError.value)');
-    expect(formSource).toContain('"decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
+    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
   });
 });
 
@@ -1278,6 +1269,50 @@ describe("the page for Spirograph (feature 046)", () => {
       "heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value)",
     ]) {
       expect(formSource, piece).toContain(piece);
+    }
+  });
+});
+
+describe("the page for Energy graphs (feature 048)", () => {
+  it("shows Analysis, Colormap, Image type and Energy graphs (the Decay half-life), in this order", async () => {
+    const groups = groupsOf(await renderType("energy-graphs"));
+    expect(groups.map((g) => [g.id, g.title, g.controls])).toEqual([
+      ["analysis", "Analysis", TOP],
+      ["colormap", "Colormap", ["colormap"]],
+      ["image-type", "Image type", ["image-type"]],
+      ["energy-graphs", "Energy graphs", ["half-life"]],
+    ]);
+  });
+
+  it("has the Decay half-life slider from 0.25 to 10 in steps of 0.25, starting at 2.5, with its label, readout and help", async () => {
+    const html = await renderType("energy-graphs");
+    const slider = html.match(/<input id="half-life"[^>]*>/)?.[0] ?? "";
+    expect(slider).toContain('type="range"');
+    expect(slider).toContain('min="0.25"');
+    expect(slider).toContain('max="10"');
+    expect(slider).toContain('step="0.25"');
+    expect(slider).toContain('value="2.5"');
+    expect(html).toMatch(/<label[^>]*for="half-life"[^>]*>Decay half-life<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="half-life"[^>]*>2.5 s<\/output>/);
+    expect(html).toContain('aria-label="About decay half-life"');
+    expect(html).toContain(halfLifeHelp);
+    expect(slider).not.toContain("disabled");
+    expect((await renderType("energy-graphs", true)).match(/<input id="half-life"[^>]*>/)?.[0]).toContain("disabled");
+  });
+
+  it("keeps the value in a ref, sends it, checks it and lets an error mark the group and block Create frames", () => {
+    expect(formSource).toContain("const halfLife = ref<number>(DEFAULT_HALF_LIFE)");
+    expect(formSource).toContain("halfLife: halfLife.value");
+    expect(formSource).toContain("validateHalfLife(halfLife.value)");
+    expect(formSource).toMatch(/!voteLimitError\.value &&\s+!halfLifeError\.value &&/);
+    expect(formSource).toContain('(inTypeGroup("half-life") && !!halfLifeError.value)');
+  });
+
+  it("is shown for no other type", async () => {
+    for (const type of IMAGE_TYPE_VALUES.filter((t) => t !== "energy-graphs")) {
+      const html = await renderType(type);
+      expect(html, type).not.toContain('id="half-life"');
+      expect(html, type).not.toContain('data-group="energy-graphs"');
     }
   });
 });

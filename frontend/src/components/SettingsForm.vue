@@ -22,6 +22,8 @@ import {
   POLYCHORD_ROTATION_RANGE,
   DEFAULT_SPIROGRAPH_FADE,
   DEFAULT_VOTE_LIMIT,
+  DEFAULT_HALF_LIFE,
+  HALF_LIFE_RANGE,
   DEFAULT_SPIROGRAPH_HISTORY,
   DEFAULT_SPIROGRAPH_NOTES,
   SPIROGRAPH_FADE_RANGE,
@@ -67,6 +69,7 @@ import {
   formatPolychordRotation,
   formatSpirographFade,
   formatVoteLimit,
+  formatHalfLife,
   formatSpirographHistory,
   formatSpirographNotes,
   formatWaveCount,
@@ -87,6 +90,7 @@ import {
   validatePolychordRotation,
   validateSpirographFade,
   validateVoteLimit,
+  validateHalfLife,
   validateSpirographHistory,
   validateSpirographNotes,
   validateWaveCount,
@@ -123,6 +127,7 @@ import {
   polychordRotationHelp,
   spirographFadeHelp,
   voteLimitHelp,
+  halfLifeHelp,
   spirographHistoryHelp,
   spirographNotesHelp,
   waveCountHelp,
@@ -165,6 +170,7 @@ const spirographNotes = ref<number>(DEFAULT_SPIROGRAPH_NOTES);
 const spirographHistory = ref<number>(DEFAULT_SPIROGRAPH_HISTORY);
 const spirographFade = ref<number>(DEFAULT_SPIROGRAPH_FADE);
 const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT); // the most votes of a tempo of Rhythm Circles (feature 047)
+const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
 const extraNotes = ref<number>(DEFAULT_EXTRA_NOTES); // the Extra notes k of the seven pictures that take the n loudest notes (feature 044)
 const exportObj = ref<boolean>(DEFAULT_EXPORT_OBJ); // the export of 3D files of Contour and Chromatic Wireframe (feature 045)
 const beatColoring = ref<boolean>(DEFAULT_BEAT_COLORING);
@@ -193,6 +199,7 @@ const spirographNotesError = computed(() => validateSpirographNotes(spirographNo
 const spirographHistoryError = computed(() => validateSpirographHistory(spirographHistory.value));
 const spirographFadeError = computed(() => validateSpirographFade(spirographFade.value));
 const voteLimitError = computed(() => validateVoteLimit(voteLimit.value));
+const halfLifeError = computed(() => validateHalfLife(halfLife.value));
 // n, the number of notes of the chosen picture, limits k; the error only counts for the pictures that use the setting
 const heldCount = computed(() => heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value));
 const extraNotesError = computed(() => (usesHeldNotes(imageType.value) ? validateExtraNotes(extraNotes.value, heldCount.value) : null));
@@ -223,13 +230,14 @@ const canSubmit = computed(
     !spirographHistoryError.value &&
     !spirographFadeError.value &&
     !voteLimitError.value &&
+    !halfLifeError.value &&
     !extraNotesError.value &&
     !peakDistanceError.value,
 );
 
 // The groups (feature 020). The group of the chosen image type follows the Image type group; a control the type does not use is not
 // shown. Every value stays in its ref, so it is kept when a group is folded or the type is changed, and is still sent.
-const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"];
+const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"];
 const shownGroups = computed(() => groupsFor(imageType.value));
 const typeGroup = computed(() => shownGroups.value.find((id) => TYPE_GROUP_IDS.includes(id)));
 const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoothing"));
@@ -268,6 +276,7 @@ const typeGroupProblem = computed(
     (inTypeGroup("spirograph-history") && !!spirographHistoryError.value) ||
     (inTypeGroup("spirograph-fade") && !!spirographFadeError.value) ||
     (inTypeGroup("vote-limit") && !!voteLimitError.value) ||
+    (inTypeGroup("half-life") && !!halfLifeError.value) ||
     (inTypeGroup("wave-count") && !!waveCountError.value),
 );
 const noteLayoutProblem = computed(() => !!noteLayoutError.value);
@@ -303,6 +312,7 @@ function onSubmit() {
     spirographHistory: spirographHistory.value,
     spirographFade: spirographFade.value,
     voteLimit: voteLimit.value,
+    halfLife: halfLife.value,
     extraNotes: extraNotes.value,
     exportObj: usesObjExport(imageType.value) && exportObj.value, // a stale check is never sent as true for a picture without the export
     beatColoring: beatColoring.value,
@@ -584,6 +594,24 @@ function onSubmit() {
           :disabled="busy"
         />
         <small v-if="voteLimitError" class="error">{{ voteLimitError }}</small>
+      </div>
+
+      <div v-if="inTypeGroup('half-life')" class="field">
+        <div class="field-head">
+          <label for="half-life">Decay half-life</label>
+          <InfoPopover label="decay half-life" :text="halfLifeHelp" />
+          <output class="slider-value" for="half-life">{{ formatHalfLife(halfLife) }}</output>
+        </div>
+        <input
+          id="half-life"
+          v-model.number="halfLife"
+          type="range"
+          :min="HALF_LIFE_RANGE.min"
+          :max="HALF_LIFE_RANGE.max"
+          :step="HALF_LIFE_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="halfLifeError" class="error">{{ halfLifeError }}</small>
       </div>
 
       <div v-if="inTypeGroup('decay-rate')" class="field">

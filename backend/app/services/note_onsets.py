@@ -27,18 +27,25 @@ the energy instead, and then places each one on the waveform.
 
 The Extra notes setting does not take part: the starts do not come from a selection of the loudest notes. The held notes of the other pictures are unchanged.
 
+* **The notes of each start** (feature 048, Energy graphs). :func:`note_rises` gives the rise of each note before it is added up, and
+  :func:`start_moments` gives, with the starts, the window of each start picked from the rise and the start it became on the
+  waveform, so that the Energy graphs can tell which notes rose at each start. Rhythm Circles gets exactly the starts it had.
+
 Order of operations:
     1. Find the trills - ``trills.find_trills()`` (called by ``onset_starts()``) - ``TrillSpans`` ``(spans, 3)``: the first and last
        60 ms window and the lowest note of each trill, from the ``RawSamples`` ``(samples,)`` of the two channels.
-    2. Measure the rise of each window - ``onset_rises()`` - ``OnsetRises`` ``(windows,)``: the sum over the 84 notes of how much the
-       strength of each rose over its larger strength in the 2 windows before, from ``NoteStrengths`` ``(windows, 88)``, without the
-       notes of the trills.
+    2. Measure the rise of each note in each window - ``note_rises()`` - ``NoteRises`` ``(windows, 84)``: how much the strength of
+       each note rose over its larger strength in the 2 windows before, from ``NoteStrengths`` ``(windows, 88)``, 0 for the notes of
+       the trills; then the rise of each window - ``onset_rises()`` - ``OnsetRises`` ``(windows,)``: the sum over the 84 notes.
     3. Pick the peaks of the rise - ``pick_onsets()`` - ``StartTimes`` ``(starts,)``: the seconds of the middle of each window that is a
        start, strictly increasing.
     4. Place the starts on the waveform - ``refine_starts()`` (called by ``onset_starts()``, which makes steps 1 to 3 first; its
        ``_waveform_rise()`` makes the ``WaveformRises`` ``(frames,)`` around one start from the ``RawSamples`` ``(samples,)`` of the two
        channels) - ``StartTimes`` ``(starts,)``: the seconds of the moment of the largest rise of the level of the waveform near each
        start, the starts that land on the same moment merged.
+    5. (For the Energy graphs) keep which pick became which start - ``start_moments()`` (with ``_refine()``, the work of
+       ``refine_starts()``) - ``StartTimes`` ``(starts,)``, ``StartWindows`` ``(picked,)`` (the window of each pick),
+       ``StartOwners`` ``(picked,)`` (the start each pick became) and the ``TrillSpans`` ``(spans, 3)`` of step 1.
 """
 
 import math
@@ -46,7 +53,7 @@ import numbers
 
 import numpy as np
 
-from .array_types import ArrayLike, NoteStrengths, OnsetRises, RawSamples, StartTimes, TrillSpans, WaveformRises
+from .array_types import ArrayLike, NoteRises, NoteStrengths, OnsetRises, RawSamples, StartOwners, StartTimes, StartWindows, TrillSpans, WaveformRises
 from .buffer_interval import BUFFER_INTERVAL_MS
 from .trills import TRILL_MARGIN, find_trills
 
@@ -107,8 +114,36 @@ def _check_spans(spans: ArrayLike) -> TrillSpans:
     return array.astype(np.int64)
 
 
+def note_rises(values: ArrayLike, spans: ArrayLike = ()) -> NoteRises:
+    """How much each of the 84 notes rises in each analysis window: a float64 array ``(windows, 84)``.
+
+    The rise of a note in a window is how much its strength is above the larger of its strength in the :data:`BACK_WINDOWS` windows
+    before (the windows before the first are 0), never below 0. Within each trill of ``spans`` (from its first to its last window)
+    the notes from ``TRILL_MARGIN`` semitone below the trill's lowest note upward are 0. The inputs are not changed.
+
+    Arrays:
+        ``values``: ``ArrayLike`` ``(windows, columns)`` - the strength of each note in each 60 ms analysis window (``NoteStrengths``),
+            88 columns of which the first 84 are the notes; finite and not negative.
+        ``spans``: ``ArrayLike`` ``(spans, 3)`` - the trills (``TrillSpans``): first window, last window, analysis column of the lowest
+            note; none by default.
+
+    Returns:
+        ``NoteRises`` ``(windows, 84)`` - the rise of each note in each window, 0 or more.
+    """
+    notes = _check_window_values(values)[:, :NOTE_COLUMNS]
+    trills = _check_spans(spans)
+    before = np.zeros_like(notes)
+    for back in range(1, BACK_WINDOWS + 1):
+        shifted = np.vstack([np.zeros((back, NOTE_COLUMNS)), notes[:-back]])[: notes.shape[0]]
+        before = np.maximum(before, shifted)
+    rises = np.maximum(notes - before, 0.0)
+    for first, last, lowest in trills:
+        rises[first : last + 1, max(int(lowest) - TRILL_MARGIN, 0) :] = 0.0
+    return rises
+
+
 def onset_rises(values: ArrayLike, spans: ArrayLike = ()) -> OnsetRises:
-    """How much the notes rise in each analysis window: a float64 array ``(windows,)``.
+    """How much the notes rise in each analysis window: a float64 array ``(windows,)``, the sum of each row of :func:`note_rises`.
 
     For each of the first 84 notes, the rise in a window is how much its strength is above the larger of its strength in the
     :data:`BACK_WINDOWS` windows before (the windows before the first are 0, so everything in the first window is a rise), never
@@ -125,16 +160,7 @@ def onset_rises(values: ArrayLike, spans: ArrayLike = ()) -> OnsetRises:
     Returns:
         ``OnsetRises`` ``(windows,)`` - the summed rise of the notes in each window, 0 or more.
     """
-    notes = _check_window_values(values)[:, :NOTE_COLUMNS]
-    trills = _check_spans(spans)
-    before = np.zeros_like(notes)
-    for back in range(1, BACK_WINDOWS + 1):
-        shifted = np.vstack([np.zeros((back, NOTE_COLUMNS)), notes[:-back]])[: notes.shape[0]]
-        before = np.maximum(before, shifted)
-    rises = np.maximum(notes - before, 0.0)
-    for first, last, lowest in trills:
-        rises[first : last + 1, max(int(lowest) - TRILL_MARGIN, 0) :] = 0.0
-    return rises.sum(axis=1)
+    return note_rises(values, spans).sum(axis=1)
 
 
 def _largest_within(rises: OnsetRises, reach: int) -> OnsetRises:
@@ -229,6 +255,20 @@ def refine_starts(starts: ArrayLike, left: ArrayLike, right: ArrayLike, sample_r
     Returns:
         ``StartTimes`` ``(starts,)`` - the refined times in seconds, strictly increasing, no more than the starts given.
     """
+    return _refine(starts, left, right, sample_rate)[0]
+
+
+def _refine(starts: ArrayLike, left: ArrayLike, right: ArrayLike, sample_rate: float) -> tuple[StartTimes, StartOwners]:
+    """The work of :func:`refine_starts`, which also says which refined start each given start became.
+
+    Arrays:
+        ``starts``: ``ArrayLike`` ``(picked,)`` - the time of each start in seconds, strictly increasing (``StartTimes``).
+        ``left``, ``right``: ``ArrayLike`` ``(samples,)`` - the two channels of the file, as read (``RawSamples``).
+
+    Returns:
+        ``StartTimes`` ``(starts,)`` - the refined times (as :func:`refine_starts`), and ``StartOwners`` ``(picked,)`` - for each given
+        start, the index of the refined start it became.
+    """
     rate = _check_rate(sample_rate, "sample rate")
     try:
         times = np.asarray(starts, dtype=np.float64)
@@ -240,6 +280,7 @@ def refine_starts(starts: ArrayLike, left: ArrayLike, right: ArrayLike, sample_r
     if any(c.ndim != 1 or c.dtype.kind not in "iuf" for c in channels) or channels[0].shape != channels[1].shape:
         raise ValueError("The two channels must be 1-D arrays of numbers of the same length.")
     kept: list[float] = []
+    owners: list[int] = []
     for start in times:
         found = _waveform_rise(channels[0], channels[1], rate, float(start))
         moment = float(start)
@@ -248,7 +289,8 @@ def refine_starts(starts: ArrayLike, left: ArrayLike, right: ArrayLike, sample_r
             moment = first_time + int(np.argmax(rises)) * HOP / rate
         if not kept or moment - kept[-1] > MERGE:
             kept.append(moment)
-    return np.asarray(kept, dtype=np.float64)
+        owners.append(len(kept) - 1)
+    return np.asarray(kept, dtype=np.float64), np.asarray(owners, dtype=np.int64)
 
 
 def onset_starts(values: ArrayLike, left: ArrayLike, right: ArrayLike, sample_rate: float) -> StartTimes:
@@ -265,6 +307,30 @@ def onset_starts(values: ArrayLike, left: ArrayLike, right: ArrayLike, sample_ra
     Returns:
         ``StartTimes`` ``(starts,)`` - the seconds at which a note begins, strictly increasing.
     """
+    return start_moments(values, left, right, sample_rate)[0]
+
+
+def start_moments(values: ArrayLike, left: ArrayLike, right: ArrayLike, sample_rate: float) -> tuple[StartTimes, StartWindows, StartOwners, TrillSpans]:
+    """The starts of :func:`onset_starts` together with where each one came from (feature 048, for the Energy graphs).
+
+    The same steps as :func:`onset_starts` (the trills, the rise without them, the peaks, the waveform); also returned are the
+    60 ms window of each start picked from the rise and the index of the start it became (two picks placed on the same moment
+    become one start), and the trills, so that the caller can read the rise of each note in the window of each start with
+    :func:`note_rises`. The inputs are not changed.
+
+    Arrays:
+        ``values``: ``ArrayLike`` ``(windows, 88)`` - the strength of each note in each 60 ms analysis window (``NoteStrengths``).
+        ``left``, ``right``: ``ArrayLike`` ``(samples,)`` - the two channels of the file as read (``RawSamples``).
+
+    Returns:
+        ``StartTimes`` ``(starts,)`` - the seconds at which a note begins (what :func:`onset_starts` returns); ``StartWindows``
+        ``(picked,)`` - the analysis window of each pick; ``StartOwners`` ``(picked,)`` - the start each pick became;
+        ``TrillSpans`` ``(spans, 3)`` - the trills found.
+    """
     windows = _check_window_values(values)
     spans = find_trills(left, right, sample_rate, windows.shape[0])
-    return refine_starts(pick_onsets(onset_rises(windows, spans)), left, right, sample_rate)
+    picked = pick_onsets(onset_rises(windows, spans))
+    times, owners = _refine(picked, left, right, sample_rate)
+    step = BUFFER_INTERVAL_MS / 1000
+    picks = np.rint(picked / step - 0.5).astype(np.int64)  # the window of each pick: its time is the middle of the window
+    return times, picks, owners, _check_spans(spans)

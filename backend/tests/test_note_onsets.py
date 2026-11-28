@@ -288,7 +288,7 @@ def trill_over_bass(trill=True):
     for k in range(7):
         i, m = int(round((0.25 + 0.5 * k) * RATE)), int(0.4 * RATE)
         t = np.arange(m) / RATE
-        x[i : i + m] += 4000 * np.sin(2 * np.pi * 110.0 * t) * np.exp(-t * 6)
+        x[i : i + m] += 7000 * np.sin(2 * np.pi * 110.0 * t) * np.exp(-t * 6)  # 4000 before the B-weighting, which turns 110 Hz down to 0.56
     if trill:
         for n in range(16):
             i, m = int(round((1.5 + n * 0.075) * RATE)), int(round(0.075 * RATE))
@@ -309,3 +309,56 @@ def test_a_trill_makes_fewer_starts_and_the_bass_notes_around_it_still_start():
         assert np.abs(got - at).min() < 0.01
     bass = trill_over_bass(trill=False)
     assert np.allclose(no.onset_starts(windows_of(bass), bass, bass, RATE), 0.25 + 0.5 * np.arange(7), atol=0.01)  # no trill: nothing left out
+
+
+# --- feature 048: the rise of each note and where each start came from ---------------------------------------------------------
+
+
+def test_note_rises_are_the_rise_of_each_note_and_add_up_to_the_rise_of_the_window():
+    values = silent(6)
+    values[1, 10] = 4.0
+    values[2, 10] = 6.0  # rises by 2 over the window before
+    values[2, 20] = 3.0
+    values[3, 85] = 9.0  # not a note
+    rises = no.note_rises(values)
+    assert rises.shape == (6, 84)
+    assert rises[1, 10] == 4.0 and rises[2, 10] == 2.0 and rises[2, 20] == 3.0 and rises[3].sum() == 0.0
+    assert np.array_equal(rises.sum(axis=1), no.onset_rises(values))
+
+
+def test_note_rises_leave_out_the_notes_of_a_trill_and_onset_rises_still_sum_them():
+    values = silent(8)
+    values[3, [30, 49, 50, 60]] = 5.0
+    spans = np.array([[2, 4, 50]])
+    rises = no.note_rises(values, spans)
+    assert rises[3, 30] == 5.0 and rises[3, 49] == 0.0 and rises[3, 50] == 0.0 and rises[3, 60] == 0.0
+    assert np.array_equal(rises.sum(axis=1), no.onset_rises(values, spans))
+
+
+@pytest.mark.parametrize("spans", [np.array([[3, 2, 10]]), np.array([[1.5, 2, 10]]), np.array([[1, 2]])])
+def test_note_rises_refuse_bad_trills(spans):
+    with pytest.raises(ValueError):
+        no.note_rises(silent(5), spans)
+
+
+def test_start_moments_give_the_starts_of_onset_starts_with_the_window_and_the_start_of_each_pick():
+    frequencies = [220.0, 261.63, 329.63, 392.0, 440.0]
+    channel, onsets = tones(frequencies, 0.5)
+    windows = windows_of(channel)
+    times, picks, owners, spans = no.start_moments(windows, channel, channel, RATE)
+    assert np.array_equal(times, no.onset_starts(windows, channel, channel, RATE))
+    picked = no.pick_onsets(no.onset_rises(windows, spans))
+    assert np.array_equal(picks, np.rint(picked / WINDOW - 0.5).astype(np.int64))
+    assert picks.dtype == np.int64 and owners.dtype == np.int64 and owners.shape == picks.shape
+    assert (np.diff(owners) >= 0).all() and set(owners.tolist()) == set(range(len(times)))
+    for pick, owner in zip(picks, owners):  # each pick is near the start it became
+        assert abs(time_of(pick) - times[owner]) < 0.15
+
+
+def test_picks_placed_on_the_same_moment_share_their_start():
+    left, right = burst_at(1.0)
+    times, owners = no._refine([0.96, 0.99, 1.02], left, right, RATE)
+    assert times.shape == (1,) and owners.tolist() == [0, 0, 0]
+    left, right = burst_at(1.0, 1.5)
+    times, owners = no._refine([0.98, 1.48], left, right, RATE)
+    assert owners.tolist() == [0, 1] and np.array_equal(times, no.refine_starts([0.98, 1.48], left, right, RATE))

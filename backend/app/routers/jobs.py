@@ -24,8 +24,9 @@ Order of operations:
        ``(frames,)``, from the same measurement). Rhythm Circles (feature 047) calls
        ``rhythm_circles.rhythm_angles()`` (``CircleAngles`` ``(frames, 6)``) with the local peaks, the 60 ms windows of step 5 and the two channels of step 2 (the starts of the
        notes are found in the windows and placed on the waveform, not found in the frames, so they do not depend on the frame rate) and the Vote limit; Extra notes plays no part.
-    7. Average the windows into frames and draw them - ``frame_rendering.average_frames()`` then ``frame_rendering.write_frames()`` (for Energy Graphs ``energy_graphs.frame_energy()`` is made in the same call,
-       after the averaging) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
+    7. Average the windows into frames and draw them - ``frame_rendering.average_frames()`` then ``frame_rendering.write_frames()`` (for Energy Graphs (feature 048)
+       ``recent_notes.recent_note_data()`` is made in the same call, from the 60 ms windows of step 5, the two channels of step 2 and the Decay half-life:
+       ``RecentNoteData`` with ``ColorLevels`` ``(frames, 84)``) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
        Chromatic Wireframe only) one OBJ file for each frame in its ``obj`` folder.
     8. Record the frame rate - ``render.json`` in the same folder - for the video that is made later.
     9. On any failure remove everything the job made (``_remove_job()``) and answer with the message; on success answer
@@ -97,7 +98,7 @@ from ..services.local_peaks import (
     check_min_distance,
     measure_local_peaks,
 )
-from ..services.energy_graphs import frame_energy
+from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
 from ..services.tempo_votes import DEFAULT_VOTE_LIMIT, VOTE_LIMIT_MESSAGE, check_vote_limit
 from ..services.spirograph import (
@@ -366,6 +367,17 @@ def _parse_vote_limit(text: str | None, sent: bool) -> int:
         raise HTTPException(status_code=400, detail=VOTE_LIMIT_MESSAGE) from None
 
 
+def _parse_half_life(text: str | None, sent: bool) -> float:
+    """The requested Decay half-life of Energy graphs (feature 048), in seconds. Not sent means the default (2.5); anything sent must be a number from 0.25 to 10
+    in steps of 0.25 (an empty text, a word and ``nan`` are refused too), or the answer is a 400 with the message of the setting. Parsed for every image type."""
+    if text is None and not sent:
+        return DEFAULT_HALF_LIFE
+    try:
+        return check_half_life(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=HALF_LIFE_MESSAGE) from None
+
+
 def _parse_wave_count(text: str | None, sent: bool) -> int:
     """The requested number of waves of the contour's beat wave. Not sent means the default; anything sent must be a
     whole number 2..10."""
@@ -492,6 +504,7 @@ def create_job(
     spirograph_history: str | None = Form(None),
     spirograph_fade: str | None = Form(None),
     vote_limit: str | None = Form(None),
+    half_life: str | None = Form(None),
     decay_low: str | None = Form(None),
     decay_medium: str | None = Form(None),
     decay_high: str | None = Form(None),
@@ -518,6 +531,7 @@ def create_job(
     polychord_settings_value = _parse_polychord_settings(polychord_notes, polychord_min_copies, polychord_max_copies, polychord_rotation, sent)
     spirograph_settings_value = _parse_spirograph_settings(spirograph_notes, spirograph_history, spirograph_fade, sent)
     vote_limit_value = _parse_vote_limit(vote_limit, "vote_limit" in sent)
+    half_life_value = _parse_half_life(half_life, "half_life" in sent)
     extra_notes_value = _parse_extra_notes(
         extra_notes, "extra_notes" in sent, image_type_value, polar_notes_value, polychord_settings_value.notes, spirograph_settings_value.notes
     )
@@ -612,7 +626,7 @@ def create_job(
             wave_count=wave_count_value,
             polar_notes=polar_notes_value,
             decay_amounts=decay_amounts_value,
-            energy=frame_energy(result, fps, frames) if image_type_value == "energy-graphs" else None,
+            energy=recent_note_data(result.frames, left, right, file_rate, fps, frames, half_life_value) if image_type_value == "energy-graphs" else None,
             rhythm=rhythm,
             polychord=polychord,
             polychord_settings=polychord_settings_value,
@@ -662,6 +676,7 @@ def create_job(
         "spirograph_history": spirograph_settings_value.history,
         "spirograph_fade": spirograph_settings_value.fade,
         "vote_limit": vote_limit_value,
+        "half_life": half_life_value,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

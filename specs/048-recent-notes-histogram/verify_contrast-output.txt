@@ -1,0 +1,10 @@
+file           half-life 1 s: median  top   lit | half-life 2.5 s: median  top   lit | sections
+sonata.wav                  0.64   0.5  16.7 |              0.68   0.6  24.3 | 7
+almost2.wav                 0.71   1.1  17.6 |              0.75   1.4  24.3 | 2
+piano-108bpm.w              0.74   0.7  10.0 |              0.82   1.3  13.2 | 2
+piano2-108bpm.              0.61   0.3   8.4 |              0.73   0.5  12.1 | 1
+piano-120bpm.w              0.75   0.7  10.7 |              0.84   1.1  13.0 | 1
+Thunderer.wav               0.70   1.0  19.7 |              0.75   1.1  27.5 | 4
+WMTS.wav                    0.74   2.0  18.6 |              0.81   2.9  21.3 | 2
+turnyourlove.w              0.72   1.9  15.7 |              0.78   2.5  17.9 | 4
+02_Mean_.wav                0.69   1.8  17.1 |              0.77   2.1  19.6 | 2

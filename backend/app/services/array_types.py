@@ -134,6 +134,14 @@ Indices = npt.NDArray[np.intp]
 #   Made by: ``note_analysis.note_frequencies``.
 NoteFrequencies = npt.NDArray[np.float64]
 
+# NoteWeights: the B-weighting of the notes (or of any frequencies).
+#   Shape: ``(88,)``: one entry for each note, lowest first (or ``(n,)`` for the frequencies given to ``b_weighting``).
+#   Meaning: how much the ear's sensitivity at the frequency turns a sound down: in decibels from ``b_weighting`` (about
+#            -10.7 at 55 Hz, 0 at 1 kHz), or as the amplitude factor the strength is multiplied by from ``note_weights``
+#            (about 0.29 at 55 Hz, 1 from A5 to A6, 0.94 at A7).
+#   Made by: ``note_analysis.b_weighting``, ``note_analysis.note_weights``.
+NoteWeights = npt.NDArray[np.float64]
+
 # WindowStarts: where each analysis window starts, in whole samples.
 #   Shape: ``(windows,)``: one entry for each analysis window of the file, in time order.
 #   Meaning: the number of the first sample of the window (counted from 0): the nearest whole sample to ``k * step``.
@@ -291,6 +299,27 @@ StartTimes = npt.NDArray[np.float64]
 #            Within a trill (``TrillSpans``) the notes from one semitone below its lowest note upward are left out.
 #   Made by: ``note_onsets.onset_rises``.
 OnsetRises = npt.NDArray[np.float64]
+
+# NoteRises: how much each note rises in each 60 ms analysis window.
+#   Shape: ``(windows, 84)``: one row for each window, in time order, one column for each of the 84 notes in note order.
+#   Meaning: how much the strength of the note is above the larger of its strength in the 2 windows before (never below 0), in the
+#            units of ``NoteStrengths``; 0 for the notes of a trill (from one semitone below its lowest note upward, within its
+#            windows). The sum of a row is the ``OnsetRises`` of the window.
+#   Made by: ``note_onsets.note_rises``.
+NoteRises = npt.NDArray[np.float64]
+
+# StartWindows: the analysis window of each start picked from the rise.
+#   Shape: ``(picked,)``: one entry for each start that ``pick_onsets`` picked, in time order.
+#   Meaning: the index of the 60 ms analysis window of the start (0 for the first window of the file), whole numbers.
+#   Made by: ``note_onsets.start_moments``.
+StartWindows = npt.NDArray[np.int64]
+
+# StartOwners: the start that each picked start became once placed on the waveform.
+#   Shape: ``(picked,)``: one entry for each start that ``pick_onsets`` picked, in time order.
+#   Meaning: the index in the ``StartTimes`` of ``refine_starts`` of the start this pick became: whole numbers, not decreasing,
+#            every start appearing at least once; two picks share an index when they landed on the same moment and were merged.
+#   Made by: ``note_onsets.start_moments``.
+StartOwners = npt.NDArray[np.int64]
 
 # WaveformRises: how much the level of the waveform rises, frame by frame, around one start.
 #   Shape: ``(frames,)``: one entry for each frame of 512 samples that begins every 128 samples, from 0.10 s before the start to
@@ -777,38 +806,61 @@ Coverage = npt.NDArray[np.float32]
 #   Made by: ``polar_chords._layer``.
 PremultipliedColors = npt.NDArray[np.float32]
 
-# --- Energy Graphs ----------------------------------------------------------------------------------------------------
+# --- Energy Graphs (feature 048: the recent notes) --------------------------------------------------------------------
 
-# RankScores: the rank points that each note scores in each analysis window.
-#   Shape: ``(windows, 84)``: one row for each analysis window, one column for each of the 84 drawn notes in note order.
-#   Meaning: whole numbers: 84 for the loudest note of the window, 83 for the second loudest and so on down to 1; 0 for
-#            a note with no strength and for the notes ranked below it.
-#   Made by: ``energy_graphs.rank_scores``.
-RankScores = npt.NDArray[np.int64]
-
-# QuasiDecibels: what each note adds to its amplitude total in each analysis window.
+# QuasiDecibels: the quasi-decibel value of each note in each analysis window.
 #   Shape: ``(windows, 84)``: one row for each analysis window, one column for each of the 84 drawn notes in note order.
 #   Meaning: ``20 log10(amplitude) / (20 log10(loudest amplitude of the file))``: 1 for the loudest note of the file,
 #            less for fainter notes, never below 0; 0 for a silent note.
 #   Made by: ``energy_graphs.quasi_db``.
 QuasiDecibels = npt.NDArray[np.float64]
 
-# EnergyTotals: the running totals of a data set of Energy Graphs, in each frame.
-#   Shape: ``(frames, 84)``: one row for each frame, one column for each of the 84 drawn notes in note order.
-#   Meaning: the sum, over every analysis window that starts before the end of the frame, of the rank points (whole
-#            numbers) or of the quasi-decibel values (floating point) of the note: 0 or more, and growing from frame to
-#            frame.
-#   Made by: ``energy_graphs.frame_energy``.
-EnergyTotals = npt.NDArray[np.number]
+# StartAmounts: what each note start adds to the recent value of each note.
+#   Shape: ``(starts, 84)``: one row for each start of ``StartTimes``, one column for each of the 84 notes in note order.
+#   Meaning: the quasi-decibel value (0 to 1) of the note in the window of the start when the note took part in it (its rise at
+#            least half of the largest rise of the window), else 0; the amounts of picks merged into one start are added.
+#   Made by: ``recent_notes.start_amounts``.
+StartAmounts = npt.NDArray[np.float64]
 
-# BarShares: the share of each note in a data set of Energy Graphs.
-#   Shape: ``(rows, 84)``: one row for each frame (or ``(84,)`` for one frame), one column for each of the 84 drawn
-#          notes in note order.
-#   Meaning: first the softmax of the totals (each row adds up to 1, never 0), then, after ``above_smallest``, the same
-#            lowered so that the smallest share of a row is 0: the height of the bar of the note before it is scaled to
-#            the picture.
-#   Made by: ``energy_graphs.softmax_shares``, ``energy_graphs.above_smallest``.
-BarShares = npt.NDArray[np.float64]
+# RecentValues: the recent value of each note in each frame.
+#   Shape: ``(frames, 84)``: one row for each frame, one column for each of the 84 notes in note order.
+#   Meaning: the sum of the amounts of the note's starts up to the middle of the frame, each halved for every half-life (seconds)
+#            since its start: 0 or more, no upper bound (about 5 for a note started every half-second).
+#   Made by: ``recent_notes.note_values``.
+RecentValues = npt.NDArray[np.float64]
+
+# WindowEnergy: the harmonic energy of each analysis window.
+#   Shape: ``(windows,)``: one entry for each 60 ms analysis window, in time order.
+#   Meaning: the sum of the strengths of the 84 notes of the window, in the units of ``NoteStrengths``; 0 or more.
+#   Made by: ``recent_notes.window_energy``.
+WindowEnergy = npt.NDArray[np.float64]
+
+# SectionBounds: where the sections of the piece begin.
+#   Shape: ``(bounds,)``: one entry for each section after the first, in time order.
+#   Meaning: the seconds from the start of the file at which the section begins (the beginning of a 60 ms analysis window),
+#            strictly increasing; at least 4 s apart and from either end of the file.
+#   Made by: ``recent_notes.section_bounds``.
+SectionBounds = npt.NDArray[np.float64]
+
+# SectionIndex: the section of the piece that each frame is in.
+#   Shape: ``(frames,)``: one entry for each frame.
+#   Meaning: whole numbers: 0 for the first section, one more after each boundary (a marked, lasting change of the harmonic energy).
+#   Made by: ``recent_notes.frame_sections``.
+SectionIndex = npt.NDArray[np.int64]
+
+# PeakReference: the recent value that is drawn in the last color of the colormap, in each frame.
+#   Shape: ``(frames,)``: one entry for each frame.
+#   Meaning: above 0, in the units of ``RecentValues``: the geometric mean of the peak of the frame's section and the peak of the
+#            file (a peak being the 90th percentile of the frames' largest values), smoothed over 1 s at the section boundaries.
+#   Made by: ``recent_notes.peak_reference``.
+PeakReference = npt.NDArray[np.float64]
+
+# ColorLevels: the place in the colormap of the bar of each note in each frame.
+#   Shape: ``(frames, 84)``: one row for each frame, one column for each of the 84 notes in note order (or ``(84,)`` for
+#          one frame).
+#   Meaning: ``min(value / reference, 1)``: 0 for the first color of the colormap (no recent start), 1 for the last.
+#   Made by: ``recent_notes.color_levels``.
+ColorLevels = npt.NDArray[np.float64]
 
 # CircleSpeeds: the speed of the rings of Rhythm Circles at each moment.
 #   Shape: ``(moments, circles)``: one row for each moment asked about; the columns are the rings in the same order as

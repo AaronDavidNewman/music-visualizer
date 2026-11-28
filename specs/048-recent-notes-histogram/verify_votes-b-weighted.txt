@@ -1,0 +1,146 @@
+sonata.wav: 578 starts, target 116 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   89% (within 3%   37%), averaged   86%, beats in 3    6%, first tempo changes  119, hash b5569cdae04e, second run identical: True
+   limit  20: first tempo within 10% of target   96% (within 3%   44%), averaged   95%, beats in 3    7%, first tempo changes   83, hash ef3e1d5ac634, second run identical: True
+   limit  40: first tempo within 10% of target   96% (within 3%   53%), averaged   96%, beats in 3   10%, first tempo changes   63, hash dcdcf8166be0, second run identical: True
+   limit 100: first tempo within 10% of target   99% (within 3%   84%), averaged   99%, beats in 3    2%, first tempo changes   29, hash ee7fca43191f, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   124, meter 2
+        30 s: first   116, meter 2
+        45 s: first   116, meter 2
+        60 s: first   116, meter 2
+        75 s: first   116, meter 2
+        90 s: first   116, meter 2
+       105 s: first   116, meter 2
+       120 s: first   112, meter 2
+       135 s: first   120, meter 2
+       150 s: first   112, meter 2
+       165 s: first   116, meter 2
+       180 s: first   116, meter 3
+almost2.wav: 475 starts, target 90 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   75% (within 3%   35%), averaged   73%, beats in 3   17%, first tempo changes  100, hash 5c89f1528cf7, second run identical: True
+   limit  20: first tempo within 10% of target   96% (within 3%   57%), averaged   94%, beats in 3    6%, first tempo changes   51, hash bc53f02f179f, second run identical: True
+   limit  40: first tempo within 10% of target   98% (within 3%   60%), averaged   97%, beats in 3    4%, first tempo changes   35, hash 2b753f46928d, second run identical: True
+   limit 100: first tempo within 10% of target   98% (within 3%   44%), averaged   97%, beats in 3    4%, first tempo changes   26, hash 20d6eaf2132c, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   144, meter 2
+        30 s: first    92, meter 2
+        45 s: first    92, meter 2
+        60 s: first    92, meter 2
+        75 s: first    92, meter 2
+        90 s: first    96, meter 2
+       105 s: first    96, meter 2
+       120 s: first    96, meter 2
+       135 s: first    96, meter 2
+       150 s: first    92, meter 2
+       165 s: first    92, meter 2
+piano-108bpm.wav: 148 starts, target 108 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   82% (within 3%   50%), averaged   77%, beats in 3   23%, first tempo changes   20, hash 520dd08a040b, second run identical: True
+   limit  20: first tempo within 10% of target  100% (within 3%   68%), averaged  100%, beats in 3    0%, first tempo changes   14, hash a697e66400b5, second run identical: True
+   limit  40: first tempo within 10% of target  100% (within 3%   82%), averaged  100%, beats in 3    0%, first tempo changes    8, hash 2969b90fb032, second run identical: True
+   limit 100: first tempo within 10% of target   90% (within 3%   90%), averaged   87%, beats in 3   10%, first tempo changes    7, hash c2d6293cd32f, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   108, meter 2
+        30 s: first   108, meter 2
+        45 s: first   112, meter 2
+piano2-108bpm.wav: 168 starts, target 108 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target  100% (within 3%   90%), averaged  100%, beats in 3    0%, first tempo changes    9, hash e392486c1774, second run identical: True
+   limit  20: first tempo within 10% of target  100% (within 3%   90%), averaged  100%, beats in 3    0%, first tempo changes    9, hash e392486c1774, second run identical: True
+   limit  40: first tempo within 10% of target  100% (within 3%   91%), averaged  100%, beats in 3    0%, first tempo changes    8, hash d3eda78ac4ea, second run identical: True
+   limit 100: first tempo within 10% of target  100% (within 3%  100%), averaged  100%, beats in 3    0%, first tempo changes    2, hash 5178c0108a8c, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   108, meter 2
+        30 s: first   108, meter 2
+        45 s: first   108, meter 2
+        60 s: first   108, meter 2
+        75 s: first   108, meter 2
+piano-120bpm.wav: 104 starts, target 120 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   59% (within 3%   40%), averaged   55%, beats in 3   17%, first tempo changes   16, hash c6f52a018750, second run identical: True
+   limit  20: first tempo within 10% of target   89% (within 3%   84%), averaged   88%, beats in 3   76%, first tempo changes    8, hash 1574851de7ab, second run identical: True
+   limit  40: first tempo within 10% of target   96% (within 3%   96%), averaged   94%, beats in 3   96%, first tempo changes    5, hash 3400f041c34c, second run identical: True
+   limit 100: first tempo within 10% of target   96% (within 3%   96%), averaged   94%, beats in 3   96%, first tempo changes    5, hash 3400f041c34c, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   120, meter 3
+        30 s: first   120, meter 3
+Thunderer.wav: 425 starts, target 122 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   83% (within 3%   57%), averaged   80%, beats in 3   22%, first tempo changes   85, hash 1330da4d6fca, second run identical: True
+   limit  20: first tempo within 10% of target   99% (within 3%   87%), averaged   99%, beats in 3    8%, first tempo changes   42, hash 280025cde36e, second run identical: True
+   limit  40: first tempo within 10% of target  100% (within 3%   97%), averaged  100%, beats in 3    1%, first tempo changes   14, hash 144668053606, second run identical: True
+   limit 100: first tempo within 10% of target  100% (within 3%  100%), averaged  100%, beats in 3    1%, first tempo changes    4, hash 3d0eaa7f65f5, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   124, meter 2
+        30 s: first   124, meter 2
+        45 s: first   124, meter 2
+        60 s: first   124, meter 2
+        75 s: first   120, meter 2
+        90 s: first   120, meter 2
+       105 s: first   120, meter 2
+       120 s: first   120, meter 2
+       135 s: first   124, meter 2
+       150 s: first   124, meter 2
+WMTS.wav: 1141 starts, target 105 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   82% (within 3%   73%), averaged   80%, beats in 3   35%, first tempo changes  197, hash 4eb340347441, second run identical: True
+   limit  20: first tempo within 10% of target   83% (within 3%   75%), averaged   80%, beats in 3   41%, first tempo changes  159, hash ed4b75faf42c, second run identical: True
+   limit  40: first tempo within 10% of target   85% (within 3%   78%), averaged   81%, beats in 3   39%, first tempo changes  151, hash 41e9f0042ce5, second run identical: True
+   limit 100: first tempo within 10% of target   94% (within 3%   86%), averaged   90%, beats in 3   19%, first tempo changes  120, hash b3ac3d3bda5f, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   108, meter 3
+        30 s: first   108, meter 3
+        45 s: first   108, meter 2
+        60 s: first   104, meter 2
+        75 s: first   104, meter 2
+        90 s: first   108, meter 3
+       105 s: first   108, meter 2
+       120 s: first   140, meter 3
+       135 s: first   104, meter 3
+       150 s: first   108, meter 2
+       165 s: first   144, meter 3
+       180 s: first   108, meter 2
+       195 s: first   112, meter 3
+       210 s: first   108, meter 2
+       225 s: first   108, meter 2
+       240 s: first   104, meter 2
+       255 s: first   104, meter 2
+       270 s: first   104, meter 2
+       285 s: first   112, meter 2
+       300 s: first   108, meter 2
+       315 s: first   108, meter 2
+       330 s: first   104, meter 2
+       345 s: first   140, meter 3
+       360 s: first   108, meter 3
+       375 s: first   144, meter 3
+turnyourlove.wav: 824 starts, target 100 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   76% (within 3%   47%), averaged   70%, beats in 3   39%, first tempo changes  145, hash 7bb784270861, second run identical: True
+   limit  20: first tempo within 10% of target   77% (within 3%   58%), averaged   71%, beats in 3   36%, first tempo changes  117, hash 3b41f2007dab, second run identical: True
+   limit  40: first tempo within 10% of target   78% (within 3%   65%), averaged   72%, beats in 3   31%, first tempo changes   88, hash 39b9368dc0b4, second run identical: True
+   limit 100: first tempo within 10% of target   98% (within 3%   87%), averaged   97%, beats in 3    2%, first tempo changes   28, hash 492c45af2676, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   100, meter 2
+        30 s: first   104, meter 2
+        45 s: first   100, meter 2
+        60 s: first   100, meter 2
+        75 s: first   100, meter 2
+        90 s: first   132, meter 3
+       105 s: first   100, meter 2
+       120 s: first   100, meter 2
+       135 s: first   100, meter 2
+       150 s: first   100, meter 2
+       165 s: first   136, meter 3
+       180 s: first   104, meter 2
+       195 s: first   136, meter 3
+       210 s: first   136, meter 3
+       225 s: first   132, meter 3
+       240 s: first   104, meter 2
+       255 s: first   100, meter 2
+       270 s: first   100, meter 2
+       285 s: first   100, meter 2
+       300 s: first   104, meter 2
+02_Mean_.wav: 150 starts, target 105 bpm, time resolution 40 ms
+   limit  10: first tempo within 10% of target   48% (within 3%   47%), averaged   41%, beats in 3   64%, first tempo changes   23, hash 77e5c57b35de, second run identical: True
+   limit  20: first tempo within 10% of target   51% (within 3%   51%), averaged   46%, beats in 3   59%, first tempo changes   15, hash 4beac0c21285, second run identical: True
+   limit  40: first tempo within 10% of target   45% (within 3%   45%), averaged   42%, beats in 3   55%, first tempo changes   10, hash 6592f89f0e76, second run identical: True
+   limit 100: first tempo within 10% of target   50% (within 3%   50%), averaged   47%, beats in 3   50%, first tempo changes    6, hash 293ce8040012, second run identical: True
+         0 s: first   120, meter 2
+        15 s: first   140, meter 3
+        30 s: first   140, meter 3
+        45 s: first   104, meter 2
+        60 s: first   140, meter 3

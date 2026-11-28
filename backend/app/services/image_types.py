@@ -5,9 +5,9 @@ needs matplotlib's drawing; this module stays pure Python and only lists its nam
 the 84 notes on the 12 x 7 grid (``note_grid.py``), each one flat disc that keeps points from frame to frame, charged by
 the loudest notes and spreading into its neighbours as time passes (``decay.py``). ``decay-exp`` is ``decay`` with the
 points gained and lost along an exponential curve (``decay_exp.py``). ``polar-chords`` is a polar bar graph of the
-loudest notes (clockwise) and the chord of the frame (counterclockwise) (``polar_chords.py``). ``energy-graphs`` is a
-running histogram of the 84 notes with two data sets, which notes have been loudest (rank points) and their accumulated
-amplitude (quasi-decibels), each softmaxed (``energy_graphs.py``). ``chromatic-decay`` is ``decay-exp`` for the 12
+loudest notes (clockwise) and the chord of the frame (counterclockwise) (``polar_chords.py``). ``energy-graphs`` is the
+recent notes as 84 piano-key boxes in two rows seen in three dimensions, each colored by how strongly and how often its
+note started lately, fading with a half-life (``recent_notes.py``, ``energy_graphs.py``, feature 048). ``chromatic-decay`` is ``decay-exp`` for the 12
 chromatic tones only: 12 circles on a ring in circle-of-fifths order, charged by the loudest octave of each letter,
 whose points decay to the letters 5 and 7 above (``chromatic_decay.py``). ``rhythm-circles`` is six concentric notched
 rings that turn with the average of the last 5 best-voted tempos and the best-voted tempo itself, found from the starts of the sustained loudest
@@ -35,7 +35,8 @@ Pipeline overview:
                file's sample rate.
     ANALYZE  - ``note_analysis.analyze_channels()`` with the step of ``buffer_interval.buffer_step()`` (60 ms of the
                file's sample rate, fixed since feature 043) - ``NoteStrengths`` ``(windows, 88)``: the strength of each of
-               the 88 notes in each analysis window.
+               the 88 notes in each analysis window, B-weighted (the ear's sensitivity: about -10.7 dB at A1, 0 dB
+               around A5 to A6; feature 048's revision), so every picture and measurement below reads weighted strengths.
     FLOOR    - ``noise_floor.floor_analysis()`` - ``NoteStrengths`` ``(windows, 88)``: a strength below a thousandth
                of the loudest of the file is 0.
     MEASURE  - only for some types, one of three measurements (all use the two channels of the file or the analysis,
@@ -49,8 +50,13 @@ Pipeline overview:
                  ``average_tempos()`` and ``vote_series()`` for the average and the raw best-voted tempo) -
                  ``CircleAngles`` ``(frames, 6)``: the angle of each ring in each frame. Needs only the ANALYZE windows
                  (the voted tempos do not depend on the frame rate).
-               * ENERGY: ``energy_graphs.frame_energy()`` - two ``EnergyTotals`` ``(frames, 84)``: the running rank
-                 points and quasi-decibel values of each note. Made in the same call as AVERAGE, right after it.
+               * ENERGY: ``recent_notes.recent_note_data()`` (the starts of the notes and the trills of
+                 ``note_onsets.start_moments()``, the rise of each note ``note_onsets.note_rises()``, then
+                 ``start_amounts()``, ``note_values()``, ``window_energy()``, ``section_bounds()``,
+                 ``frame_sections()``, ``peak_reference()`` and ``color_levels()``) - a ``RecentNoteData``:
+                 ``RecentValues`` ``(frames, 84)``, ``PeakReference`` ``(frames,)`` and ``ColorLevels``
+                 ``(frames, 84)``. Needs the ANALYZE windows and the two channels and the Decay half-life; made in
+                 the same call as AVERAGE, right after it.
     AVERAGE  - ``frame_rendering.average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the windows each
                frame owns (the windows that start in its period; the latest earlier window when none does). This is
                the only smoothing of the note data: the frame rate decides how many windows each frame averages, and
@@ -105,10 +111,11 @@ Pipeline overview:
         2. ``chords.measure_chords()`` - the chord of each frame: ``ChordPlaces`` ``(frames,)``.
         3. ``polar_chords.write_polar_frames()`` - ``polar_chords._geometry()`` once, then ``polar_chords._frame()``
            for each frame: ``Pictures``.
-    energy-graphs - MEASURE: ENERGY (no beat). Settings that apply: none (only the colormap).
-      DRAW: ``energy_graphs.write_energy_frames()`` - makes the background once, turns each data set into bars with
-            ``energy_graphs.softmax_shares()`` then ``energy_graphs.above_smallest()`` (``BarShares``
-            ``(frames, 84)``), then ``energy_graphs._frame()`` for each frame: ``Pictures``.
+    energy-graphs - MEASURE: ENERGY (no beat). Settings that apply: Decay half-life (0.25 to 10 s, default 2.5), the
+      colormap.
+      DRAW: ``energy_graphs.write_energy_frames()`` - makes the layout of the 84 boxes and the background once
+            (``_Layout``, ``_background()``), then ``energy_graphs._frame()`` for each frame: the side, front and top
+            of each box in the colors of its ``ColorLevels`` ``(84,)``, back row first: ``Pictures``.
     chromatic-decay - MEASURE: BEAT. Settings that apply: Threshold, Decay rate (whole numbers 1 to 10), Extra notes (k).
       DRAW:
         1. ``chromatic_decay.circle_points()`` - ``CirclePoints`` ``(frames, 12)``:
