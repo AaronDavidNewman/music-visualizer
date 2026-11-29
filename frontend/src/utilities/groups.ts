@@ -35,8 +35,8 @@ export const GROUPS: readonly GroupDefinition[] = [
   { id: "spirograph", title: "Spirograph", controls: ["spirograph-notes", "spirograph-history", "spirograph-fade"] },
   // Rhythm Circles (feature 047): the Vote limit of the tempos voted from the starts of the notes; Local peaks (Minimum distance) follows (no Held notes: the starts do not come from the loudest notes since the fourth round)
   { id: "rhythm-circles", title: "Rhythm Circles", controls: ["vote-limit"] },
-  // Energy graphs (feature 048): the Decay half-life of the recent notes, in seconds
-  { id: "energy-graphs", title: "Energy graphs", controls: ["half-life"] },
+  // Energy graphs (feature 048): the Decay half-life of the recent notes, and (feature 049) the Key half-life of the key votes, in seconds
+  { id: "energy-graphs", title: "Energy graphs", controls: ["half-life", "key-half-life"] },
   // the Extra notes (feature 044) of the seven pictures that take the n loudest notes: one setting, in a group of its own after the group of the type
   { id: "held-notes", title: "Held notes", controls: ["extra-notes"] },
   // the export of 3D files (feature 045) of Contour and Chromatic Wireframe: one checkbox, in a group of its own after the group of the type (and after Held notes)

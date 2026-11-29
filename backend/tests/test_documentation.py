@@ -42,6 +42,7 @@ PROCESSING_MODULES = {
     "services/note_layout.py",
     "services/note_onsets.py",
     "services/recent_notes.py",
+    "services/key_area.py",
     "services/note_selection.py",
     "services/polar_chords.py",
     "services/polychord.py",

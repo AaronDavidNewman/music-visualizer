@@ -98,6 +98,7 @@ from ..services.local_peaks import (
     check_min_distance,
     measure_local_peaks,
 )
+from ..services.key_area import DEFAULT_KEY_HALF_LIFE, KEY_HALF_LIFE_MESSAGE, check_key_half_life
 from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
 from ..services.tempo_votes import DEFAULT_VOTE_LIMIT, VOTE_LIMIT_MESSAGE, check_vote_limit
@@ -378,6 +379,18 @@ def _parse_half_life(text: str | None, sent: bool) -> float:
         raise HTTPException(status_code=400, detail=HALF_LIFE_MESSAGE) from None
 
 
+def _parse_key_half_life(text: str | None, sent: bool) -> float:
+    """The requested Key half-life of Energy graphs (feature 049), in seconds. Not sent means the default (16); anything sent must be a whole number of seconds
+    from 1 to 60 (an empty text, a word, a fraction and ``nan`` are refused too), or the answer is a 400 with the message of the setting. Parsed for every image
+    type."""
+    if text is None and not sent:
+        return DEFAULT_KEY_HALF_LIFE
+    try:
+        return check_key_half_life(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=KEY_HALF_LIFE_MESSAGE) from None
+
+
 def _parse_wave_count(text: str | None, sent: bool) -> int:
     """The requested number of waves of the contour's beat wave. Not sent means the default; anything sent must be a
     whole number 2..10."""
@@ -505,6 +518,7 @@ def create_job(
     spirograph_fade: str | None = Form(None),
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
+    key_half_life: str | None = Form(None),
     decay_low: str | None = Form(None),
     decay_medium: str | None = Form(None),
     decay_high: str | None = Form(None),
@@ -532,6 +546,7 @@ def create_job(
     spirograph_settings_value = _parse_spirograph_settings(spirograph_notes, spirograph_history, spirograph_fade, sent)
     vote_limit_value = _parse_vote_limit(vote_limit, "vote_limit" in sent)
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
+    key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
     extra_notes_value = _parse_extra_notes(
         extra_notes, "extra_notes" in sent, image_type_value, polar_notes_value, polychord_settings_value.notes, spirograph_settings_value.notes
     )
@@ -626,7 +641,7 @@ def create_job(
             wave_count=wave_count_value,
             polar_notes=polar_notes_value,
             decay_amounts=decay_amounts_value,
-            energy=recent_note_data(result.frames, left, right, file_rate, fps, frames, half_life_value) if image_type_value == "energy-graphs" else None,
+            energy=recent_note_data(result.frames, left, right, file_rate, fps, frames, half_life_value, key_half_life_value) if image_type_value == "energy-graphs" else None,
             rhythm=rhythm,
             polychord=polychord,
             polychord_settings=polychord_settings_value,
@@ -677,6 +692,7 @@ def create_job(
         "spirograph_fade": spirograph_settings_value.fade,
         "vote_limit": vote_limit_value,
         "half_life": half_life_value,
+        "key_half_life": key_half_life_value,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

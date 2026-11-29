@@ -134,6 +134,15 @@ Indices = npt.NDArray[np.intp]
 #   Made by: ``note_analysis.note_frequencies``.
 NoteFrequencies = npt.NDArray[np.float64]
 
+# NoteBasis: the cosine and sine of each note's frequency at each sample of an analysis window.
+#   Shape: ``(window_size, 176)``: one row for each sample of a window; the first 88 columns are the cosines of the 88 notes
+#          (lowest first), the next 88 the sines.
+#   Meaning: ``cos(2 pi f t / sample_rate)`` and ``sin(2 pi f t / sample_rate)`` for sample ``t`` and note frequency ``f``;
+#            a window's samples times it give the real and imaginary parts of its Fourier transform at each note's own
+#            frequency (since feature 049's revision 2, instead of the nearest FFT bin, which two low notes could share).
+#   Made by: ``note_analysis.NoteBinAnalyzer.__init__``.
+NoteBasis = npt.NDArray[np.float64]
+
 # NoteWeights: the B-weighting of the notes (or of any frequencies).
 #   Shape: ``(88,)``: one entry for each note, lowest first (or ``(n,)`` for the frequencies given to ``b_weighting``).
 #   Meaning: how much the ear's sensitivity at the frequency turns a sound down: in decibels from ``b_weighting`` (about
@@ -830,10 +839,18 @@ PremultipliedColors = npt.NDArray[np.float32]
 #   Made by: ``energy_graphs.quasi_db``.
 QuasiDecibels = npt.NDArray[np.float64]
 
+# NeighbourPeaks: which notes are at least as strong as both notes a semitone away.
+#   Shape: ``(windows, 84)``: one row for each analysis window looked at (the windows of the picked starts), one column for
+#          each of the 84 drawn notes in note order.
+#   Meaning: true where the note's strength in the window is not below that of the note a semitone lower or higher (the
+#            neighbour rule: a played note leaks into the bins beside it, so only a local peak can be a played note).
+#   Made by: ``recent_notes.neighbour_peaks``.
+NeighbourPeaks = npt.NDArray[np.bool_]
+
 # StartAmounts: what each note start adds to the recent value of each note.
 #   Shape: ``(starts, 84)``: one row for each start of ``StartTimes``, one column for each of the 84 notes in note order.
 #   Meaning: the quasi-decibel value (0 to 1) of the note in the window of the start when the note took part in it (its rise at
-#            least half of the largest rise of the window), else 0; the amounts of picks merged into one start are added.
+#            least half of the largest rise of the window, and not weaker than either neighbour: ``NeighbourPeaks``), else 0; the amounts of picks merged into one start are added.
 #   Made by: ``recent_notes.start_amounts``.
 StartAmounts = npt.NDArray[np.float64]
 
@@ -876,6 +893,46 @@ PeakReference = npt.NDArray[np.float64]
 #   Meaning: ``min(value / reference, 1)``: 0 for the first color of the colormap (no recent start), 1 for the last.
 #   Made by: ``recent_notes.color_levels``.
 ColorLevels = npt.NDArray[np.float64]
+
+# PitchCounts: how many notes of each pitch name took part in each note start, for the signature row of the Energy graphs.
+#   Shape: ``(starts, 12)``: one row for each start, in time order, one column for each pitch name from C (0) to B (11).
+#   Meaning: the number of the 84 notes of that pitch whose ``StartAmounts`` are above 0 (analysis column ``c`` is pitch
+#            ``(c + 9) % 12``, column 0 being A1); whole numbers, 0 or more.
+#   Made by: ``key_area.pitch_counts``.
+PitchCounts = npt.NDArray[np.float64]
+
+# EnergyNotes: the notes of each window that add energy to the energy row of the Energy graphs.
+#   Shape: ``(windows, 84)``: one row for each 60 ms analysis window, one column for each of the 84 notes.
+#   Meaning: true for the ``key_area.ENERGY_NOTES`` (5) strongest notes of the window among those above 0 and at least as
+#            strong as both notes a semitone away (ties to the lower note); false for the others.
+#   Made by: ``key_area.energy_notes``.
+EnergyNotes = npt.NDArray[np.bool_]
+
+# PitchEnergy: what each analysis window adds to each pitch name in the energy row of the Energy graphs.
+#   Shape: ``(windows, 12)``: one row for each 60 ms analysis window, one column for each pitch name from C (0) to B (11).
+#   Meaning: the strengths of the window's ``EnergyNotes`` as shares of the loudest of the 84 notes of the whole file, times the
+#            0.06 s the window stands for, summed over the octaves; 0 or more (louder and longer notes add more).
+#   Made by: ``key_area.pitch_energy``.
+PitchEnergy = npt.NDArray[np.float64]
+
+# KeyVotes: the totals of a row of key bars (feature 049, revision 3).
+#   Shape: ``(events, 12)``: what one event adds, or the totals just after each event (a note start for the signature row, an
+#          analysis window for the energy row), in time order; or ``(frames, 12)``: at the middle of each frame. One column for
+#          each bar from C (0) to B (11): a key signature named by its major key (C for C major and A minor) for the signature
+#          row, a pitch name for the energy row.
+#   Meaning: signature row: one vote for each note that took part in a start, to every key whose signature holds its pitch;
+#            energy row: the ``PitchEnergy``. In the totals each addition is halved every key half-life seconds since its
+#            event; 0 or more.
+#   Made by: ``key_area.signature_points`` (what each start adds), ``key_area.fade_votes`` (after each event),
+#            ``key_area.frame_votes`` (at the frames).
+KeyVotes = npt.NDArray[np.float64]
+
+# KeyLevels: the place of each key bar in the colormap.
+#   Shape: ``(frames, 12)``: one row for each frame, one column for each bar of the row from C (0) to B (11).
+#   Meaning: the bar's ``KeyVotes`` divided by the largest of its row in that frame, 0 (first color) to 1 (last color); all 0
+#            without votes.
+#   Made by: ``key_area.key_levels``.
+KeyLevels = npt.NDArray[np.float64]
 
 # CircleSpeeds: the speed of the rings of Rhythm Circles at each moment.
 #   Shape: ``(moments, circles)``: one row for each moment asked about; the columns are the rings in the same order as

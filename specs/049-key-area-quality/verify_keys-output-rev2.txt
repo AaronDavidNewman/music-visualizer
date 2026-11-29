@@ -1,0 +1,43 @@
+SC-001: V7 cadences with a melody, 12 s each, frames after 4 s
+   C  major: tonic leads  100%, right quality ahead  100%, its median level 0.51
+   C# major: tonic leads  100%, right quality ahead  100%, its median level 0.46
+   D  major: tonic leads  100%, right quality ahead  100%, its median level 0.50
+   D# major: tonic leads  100%, right quality ahead  100%, its median level 0.55
+   E  major: tonic leads  100%, right quality ahead  100%, its median level 0.42
+   F  major: tonic leads  100%, right quality ahead  100%, its median level 0.57
+   F# major: tonic leads  100%, right quality ahead  100%, its median level 0.53
+   G  major: tonic leads  100%, right quality ahead  100%, its median level 0.55
+   G# major: tonic leads  100%, right quality ahead  100%, its median level 0.47
+   A  major: tonic leads  100%, right quality ahead  100%, its median level 0.52
+   A# major: tonic leads  100%, right quality ahead  100%, its median level 0.47
+   B  major: tonic leads  100%, right quality ahead  100%, its median level 0.52
+   C  minor: tonic leads  100%, right quality ahead  100%, its median level 0.44
+   C# minor: tonic leads  100%, right quality ahead  100%, its median level 0.48
+   D  minor: tonic leads  100%, right quality ahead  100%, its median level 0.41
+   D# minor: tonic leads  100%, right quality ahead  100%, its median level 0.54
+   E  minor: tonic leads  100%, right quality ahead  100%, its median level 0.53
+   F  minor: tonic leads  100%, right quality ahead  100%, its median level 0.52
+   F# minor: tonic leads  100%, right quality ahead  100%, its median level 0.53
+   G  minor: tonic leads  100%, right quality ahead  100%, its median level 0.53
+   G# minor: tonic leads  100%, right quality ahead  100%, its median level 0.57
+   A  minor: tonic leads  100%, right quality ahead  100%, its median level 0.44
+   A# minor: tonic leads  100%, right quality ahead  100%, its median level 0.51
+   B  minor: tonic leads  100%, right quality ahead  100%, its median level 0.44
+   all 24: tonic leads 100% (worst 100%), right quality ahead 100% (worst 100%), median level 0.52
+   single note C5, repeated: leader C, quality levels max [0.0, 0.0]
+   tonic and fifth C4 + G4: leader G, quality levels max [0.0, 0.0]
+SC-002: 20 s in one key, then 20 s in another, default key half-life
+   C major -> A major: new tonic leads after  3.5 s, then  100% of the frames
+   C major -> G major: new tonic leads after  4.0 s, then  100% of the frames
+   C -> D#: the new tonic never leads
+   A minor -> D minor: new tonic leads after 14.5 s, then   77% of the frames
+SC-003 / SC-004: the nine sample files, key half-life 16 s, frames after 10 s
+   sonata.wav         estimate A major (r=0.88): leads  53%, first or second  79% | leaders A 53%, E 31%, B 12% | 58 changes, one per  3.3 s | median major 0.08, minor 0.04
+   almost2.wav        estimate G minor (r=0.72): leads   4%, first or second  49% | leaders D 45%, F 42%, C 8% | 35 changes, one per  4.8 s | median major 0.12, minor 0.25
+   piano-108bpm.wav   estimate A major (r=0.91): leads   6%, first or second 100% | leaders E 94%, A 6% | 6 changes, one per  9.8 s | median major 0.39, minor 0.10
+   piano2-108bpm.wav  estimate D major (r=0.79): leads   0%, first or second 100% | leaders A 100% | 6 changes, one per 12.8 s | median major 0.58, minor 0.18
+   piano-120bpm.wav   estimate C major (r=0.86): leads   9%, first or second  44% | leaders E 66%, G 25%, C 9% | 15 changes, one per  2.7 s | median major 0.00, minor 0.09
+   Thunderer.wav      estimate F major (r=0.91): leads  48%, first or second  73% | leaders C 50%, F 48%, D 1% | 35 changes, one per  4.5 s | median major 0.39, minor 0.06
+   WMTS.wav           estimate A# major (r=0.68): leads  38%, first or second  61% | leaders A# 38%, F 20%, D 20% | 131 changes, one per  2.9 s | median major 0.11, minor 0.11
+   turnyourlove.wav   estimate C# major (r=0.65): leads  12%, first or second  56% | leaders F 80%, C# 12%, A 6% | 69 changes, one per  4.5 s | median major 0.21, minor 0.22
+   02_Mean_.wav       estimate G minor (r=0.66): leads  10%, first or second  66% | leaders D 74%, C 16%, G 10% | 12 changes, one per  6.2 s | median major 0.21, minor 0.31

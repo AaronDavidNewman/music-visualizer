@@ -8,7 +8,7 @@ from app.services.colormaps import COLORMAPS, lookup_table
 from app.services.image_types import IMAGE_TYPES
 
 from .frame_size import HEIGHT, WIDTH
-from .test_decay_api import centre, row_at
+from .test_decay_api import centre, drawn_values, row_at, row_without_bonus
 from .test_jobs_api import SR, client, leftovers, note_tone, wav_bytes  # noqa: F401
 from .test_peak_tile_colors_api import COLORMAP, TONE_NOTE, all_frames, no_beat, post, pulse_wav  # noqa: F401
 from .test_resolution_api import picture, tiny
@@ -174,13 +174,15 @@ def test_the_minimum_distance_changes_the_beat_that_charges_the_circles(client):
 # --- the picture --------------------------------------------------------------------------------------------------------------
 
 
-def test_the_picture_is_not_the_picture_of_decay_and_the_first_frame_is_less_charged(client, no_beat):
+def test_the_picture_is_not_the_picture_of_decay_and_the_first_frame_is_less_charged(client, no_beat, monkeypatch):
+    given = drawn_values(monkeypatch)
     audio = wav_bytes(0.5 * note_tone(TONE_NOTE, 3.0))
     exp_job = exp(client, audio).json()  # no peak is found (the no_beat fixture): no bonus
     decay_job = decay(client, audio).json()
     assert all_frames(client, exp_job) != all_frames(client, decay_job)
-    # decay: 24 points, 16 given away: row 64; decay-exp: 1.19 points, of which hardly any is given away: row 9
-    assert row_at(client, decay_job, 0) == int(np.rint(8 / 32 * 255))
+    # decay: 24 points, 16 given away and a little back from the neighbours the tone leaks into (feature 049's revision 2): about row 64;
+    # decay-exp: 1.19 points, of which hardly any is given away: row 9
+    assert row_at(client, decay_job, 0) == row_without_bonus(given[1][0])[0]
     assert row_at(client, exp_job, 0) < row_at(client, decay_job, 0)
 
 

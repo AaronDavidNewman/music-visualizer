@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import SettingsForm from "./SettingsForm.vue";
 import formSource from "./SettingsForm.vue?raw";
 import { COLORMAPS, DEFAULT_COLORMAP, IMAGE_TYPES as ALL_IMAGE_TYPES } from "../utilities/validation";
-import { halfLifeHelp, voteLimitHelp } from "../utilities/help";
+import { halfLifeHelp, keyHalfLifeHelp, voteLimitHelp } from "../utilities/help";
 
 const IMAGE_TYPE_VALUES = ALL_IMAGE_TYPES.map((t) => t.value as string);
 import {
@@ -1274,13 +1274,13 @@ describe("the page for Spirograph (feature 046)", () => {
 });
 
 describe("the page for Energy graphs (feature 048)", () => {
-  it("shows Analysis, Colormap, Image type and Energy graphs (the Decay half-life), in this order", async () => {
+  it("shows Analysis, Colormap, Image type and Energy graphs (the Decay half-life and the Key half-life), in this order", async () => {
     const groups = groupsOf(await renderType("energy-graphs"));
     expect(groups.map((g) => [g.id, g.title, g.controls])).toEqual([
       ["analysis", "Analysis", TOP],
       ["colormap", "Colormap", ["colormap"]],
       ["image-type", "Image type", ["image-type"]],
-      ["energy-graphs", "Energy graphs", ["half-life"]],
+      ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
     ]);
   });
 
@@ -1308,10 +1308,34 @@ describe("the page for Energy graphs (feature 048)", () => {
     expect(formSource).toContain('(inTypeGroup("half-life") && !!halfLifeError.value)');
   });
 
+  it("has the Key half-life slider from 1 to 60 in steps of 1, starting at 16, with its label, readout and help (feature 049)", async () => {
+    const html = await renderType("energy-graphs");
+    const slider = html.match(/<input id="key-half-life"[^>]*>/)?.[0] ?? "";
+    expect(slider).toContain('type="range"');
+    expect(slider).toContain('min="1"');
+    expect(slider).toContain('max="60"');
+    expect(slider).toContain('step="1"');
+    expect(slider).toContain('value="16"');
+    expect(html).toMatch(/<label[^>]*for="key-half-life"[^>]*>Key half-life<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="key-half-life"[^>]*>16 s<\/output>/);
+    expect(html).toContain('aria-label="About key half-life"');
+    expect(html).toContain(keyHalfLifeHelp);
+    expect((await renderType("energy-graphs", true)).match(/<input id="key-half-life"[^>]*>/)?.[0]).toContain("disabled");
+  });
+
+  it("keeps the Key half-life in a ref, sends it, checks it and lets an error mark the group and block Create frames", () => {
+    expect(formSource).toContain("const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE)");
+    expect(formSource).toContain("keyHalfLife: keyHalfLife.value");
+    expect(formSource).toContain("validateKeyHalfLife(keyHalfLife.value)");
+    expect(formSource).toMatch(/!halfLifeError\.value &&\s+!keyHalfLifeError\.value &&/);
+    expect(formSource).toContain('(inTypeGroup("key-half-life") && !!keyHalfLifeError.value)');
+  });
+
   it("is shown for no other type", async () => {
     for (const type of IMAGE_TYPE_VALUES.filter((t) => t !== "energy-graphs")) {
       const html = await renderType(type);
       expect(html, type).not.toContain('id="half-life"');
+      expect(html, type).not.toContain('id="key-half-life"');
       expect(html, type).not.toContain('data-group="energy-graphs"');
     }
   });

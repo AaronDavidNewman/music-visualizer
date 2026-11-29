@@ -13,7 +13,7 @@ from app.services.image_types import IMAGE_TYPES
 from app.services.local_peaks import measure_local_peaks
 
 from .frame_size import HEIGHT, WIDTH
-from .test_chromatic_decay_api import C4, E4, SAMPLES, loud_and_faint_file, tone_file  # noqa: F401
+from .test_chromatic_decay_api import C4, C6, CLEAN, E4, SAMPLES, loud_and_faint_file, tone_file  # noqa: F401
 from .test_jobs_api import client, leftovers, note_tone, wav_bytes  # noqa: F401
 from .test_peak_tile_colors_api import COLORMAP, post, pulse_wav
 from .test_resolution_api import tiny
@@ -212,9 +212,9 @@ def test_write_frames_refuses_a_bad_rate_for_this_type_before_writing_anything(t
 def test_the_threshold_applies(client):
     data = loud_and_faint_file()
     plain = served_bytes(client, wireframe(client, data).json())
-    high = served_bytes(client, wireframe(client, data, threshold="5").json())
-    assert plain != high  # the faint note (2 percent of the loudest) is silent above 5 percent
-    assert wireframe(client, data, threshold="5").json()["threshold"] == 5
+    high = served_bytes(client, wireframe(client, data, threshold="10").json())
+    assert plain != high  # the faint note (5 percent of the loudest) and the leakage of the loud one are silent at 10 percent
+    assert wireframe(client, data, threshold="10").json()["threshold"] == 10
 
 
 @pytest.mark.parametrize("text", ["-1", "11", "x", "", "nan"])
@@ -308,7 +308,7 @@ def test_the_same_file_and_settings_make_identical_frames(client):
 
 def test_a_steady_tone_changes_the_line_through_the_circle_of_its_letter(client, tmp_path, monkeypatch):
     calls = spying(monkeypatch)
-    wireframe(client, tone_file(C4))
+    wireframe(client, tone_file(C6), **CLEAN)  # C6 and a Threshold of 10 percent: the tone's leakage into its neighbours is hidden (see CLEAN)
     values, kwargs = calls[0]
     points, _ = expected_frames(tmp_path, values, kwargs)
     last = points[-1]

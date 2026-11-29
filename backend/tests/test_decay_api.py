@@ -15,6 +15,27 @@ from .test_jobs_api import SR, client, leftovers, note_tone, wav_bytes  # noqa: 
 from .test_peak_tile_colors_api import COLORMAP, ROWS, TONE_NOTE, all_frames, no_beat, post, pulse_wav  # noqa: F401
 from .test_resolution_api import picture, tiny
 
+
+def drawn_values(monkeypatch):
+    """The note values and the settings the job gives ``write_frames``, one pair for each job."""
+    calls = []
+    real = jobs.write_frames
+
+    def spy(frames, *args, **kwargs):
+        calls.append((np.array(frames), kwargs))
+        return real(frames, *args, **kwargs)
+
+    monkeypatch.setattr(jobs, "write_frames", spy)
+    return calls
+
+
+def row_without_bonus(values, cell=TONE_NOTE, frame=0):
+    """The colormap row of a cell's disc in a frame, from the points of the circles with no beat (no bonus)."""
+    from app.services.decay import circle_points
+
+    points = circle_points(values)[frame].reshape(-1)[cell]
+    return int(np.rint(min(points, 32.0) / 32 * 255)), points
+
 TYPE_MESSAGE = f"The image type must be one of {', '.join(IMAGE_TYPES)}."
 RATE_MESSAGE = "The decay rate must be a number from 0.25 to 4 in steps of 0.25."
 DISTANCE_MESSAGE = "The minimum distance must be a number from 100 to 2000 milliseconds."
@@ -230,10 +251,17 @@ def test_a_silent_file_makes_frames_of_the_smallest_dots_in_the_first_color_with
     assert len(set(all_frames(client, job))) == 1
 
 
-def test_a_file_in_which_no_beat_is_found_works_with_no_bonus(client, no_beat):
+def test_a_file_in_which_no_beat_is_found_works_with_no_bonus(client, no_beat, monkeypatch):
+    given = drawn_values(monkeypatch)
     audio = wav_bytes(0.5 * note_tone(TONE_NOTE, 4.0))
     job = decay(client, audio).json()  # no peak is found (the no_beat fixture)
-    assert job["frame_count"] > 0 and row_at(client, job, 0) == int(np.rint(8 / 32 * 255))  # 24 gained, and a step of the default rate (1 frame) gives 16 away
+    (values, kwargs), = given
+    assert kwargs["beat"] is None or not np.any(kwargs["beat"])  # no bonus in any frame
+    row, points = row_without_bonus(values)
+    assert job["frame_count"] > 0 and row_at(client, job, 0) == row
+    # 24 gained and 16 given away (a step of the default rate, 1 frame), plus a little back from the neighbours: since each note is read at
+    # its own frequency (feature 049's revision 2) the tone leaks into the notes next to it, which are among the five loudest and gain too
+    assert 8 <= points < 8 + 8
 
 
 def test_a_file_shorter_than_the_peaks_window_makes_frames(client):

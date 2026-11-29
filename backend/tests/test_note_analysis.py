@@ -49,9 +49,48 @@ def test_note_table():
 
 def test_bin_indices_follow_formula():
     a = NoteBinAnalyzer(SR, WINDOW)
-    expected = [int((WINDOW / SR) * f) for f in note_frequencies()]
+    expected = [math.floor((WINDOW / SR) * f + 0.5) for f in note_frequencies()]
     assert a.bin_indices.tolist() == expected
     assert a.bin_indices.shape == (88,)
+
+
+def test_bin_is_the_nearest_to_the_note():
+    """Each note reads the bin nearest its frequency, so C#4's bin is not halfway down to C4 (the C# seen in piano-120bpm)."""
+    a = NoteBinAnalyzer(44100, 4096)
+    step = 44100 / 4096
+    assert (np.abs(a.bin_indices * step - a.frequencies) <= step / 2 + 1e-9).all()
+    c4, c_sharp4 = 27, 28
+    assert a.bin_indices[c_sharp4] * step == pytest.approx(280.0, abs=0.5)
+    x = tone(a.frequencies[c4], 4096)
+    result = a.analyze(x, x)
+    assert result[c4] > 2 * result[c_sharp4]
+
+
+def test_each_note_is_read_at_its_own_frequency_so_low_semitones_are_told_apart():
+    """Below about F#3 two semitones share the nearest FFT bin (D2 and D#2 both bin 7); read at their own frequencies, a pure
+    tone of every one of the 84 drawn notes is strongest at its own note (the D#2 seen for a D2 bass in Mean)."""
+    a = NoteBinAnalyzer(44100, 4096)
+    d2, d_sharp2 = 5, 6
+    assert a.bin_indices[d2] == a.bin_indices[d_sharp2]
+    for note in range(84):
+        x = tone(a.frequencies[note], 4096)
+        assert a.analyze(x, x)[:84].argmax() == note, note
+    x = tone(a.frequencies[d2], 4096)
+    result = a.analyze(x, x)
+    assert result[d2] > result[d_sharp2]
+
+
+def test_a_tone_reads_like_the_fft_at_its_own_bin():
+    """At a frequency exactly on an FFT bin the reading equals the FFT's magnitude there (times the weight)."""
+    a = NoteBinAnalyzer(SR, WINDOW)
+    x = tone(440.0, WINDOW)
+    k = np.arange(WINDOW)
+    reading = np.abs(np.sum(x * np.exp(-2j * np.pi * k * a.frequencies[48] / SR)))
+    assert a.analyze(x, x)[48] == pytest.approx(reading * a.weights[48], rel=1e-9)
+    on_bin = 20 * SR / WINDOW
+    x = tone(on_bin, WINDOW)
+    exact = np.abs(np.sum(x * np.exp(-2j * np.pi * k * on_bin / SR)))
+    assert exact == pytest.approx(np.abs(np.fft.rfft(x, n=WINDOW))[20], rel=1e-9)
 
 
 def test_pure_tone_peaks_at_its_note():
@@ -175,7 +214,8 @@ def test_wav_chunking_gives_same_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(note_analysis, "_CHUNK_SAMPLES", WINDOW * 3)  # forces several chunks
     chunked = analyze_wav(path, SR, WINDOW)
     assert chunked.frames.shape == (11, 88)
-    assert np.array_equal(whole.frames, chunked.frames)
+    # the same up to rounding: the notes are a matrix product, whose last bits depend on how many rows go into it
+    assert np.allclose(whole.frames, chunked.frames, rtol=1e-12, atol=1e-12)
 
 
 def test_wav_mono_equals_identical_stereo(tmp_path):
@@ -326,7 +366,7 @@ def test_chunking_does_not_change_overlapping_windows(monkeypatch):
     monkeypatch.setattr(note_analysis, "_CHUNK_SAMPLES", WINDOW * 2)
     chunked = analyze_channels(left, right, SR, WINDOW, step=WINDOW * 0.3)
     assert chunked.frames.shape == whole.frames.shape
-    assert np.array_equal(whole.frames, chunked.frames)
+    assert np.allclose(whole.frames, chunked.frames, rtol=1e-12, atol=1e-12)  # up to the rounding of the matrix product
     assert np.array_equal(whole.starts, chunked.starts)
 
 
@@ -360,10 +400,12 @@ def test_the_analysis_multiplies_each_note_by_its_weight():
     analyzer = NoteBinAnalyzer(44100, 4096)
     t = np.arange(4096) / 44100
     for note in (0, 24, 48):
-        frequency = analyzer.bin_indices[note] * 44100 / 4096  # exactly on the bin the note reads
+        frequency = analyzer.frequencies[note]  # exactly at the frequency the note reads
         tone = 0.5 * np.sin(2 * np.pi * frequency * t)
         got = analyzer.analyze(tone, tone)[note]
-        assert got == pytest.approx(0.5 * 4096 / 2 * analyzer.weights[note], rel=1e-6)
+        unweighted = np.abs(np.sum(tone * np.exp(-2j * np.pi * frequency * t)))
+        assert got == pytest.approx(unweighted * analyzer.weights[note], rel=1e-9)
+        assert unweighted == pytest.approx(0.5 * 4096 / 2, rel=0.02)  # a sine read at its own frequency: half its amplitude times the samples
 
 
 def test_b_weighting_refuses_frequencies_that_are_not_above_zero():

@@ -939,3 +939,26 @@ describe("the Decay half-life of Energy graphs (feature 048)", () => {
     expect(formatHalfLife(10)).toBe("10 s");
   });
 });
+
+import { DEFAULT_KEY_HALF_LIFE, KEY_HALF_LIFE_RANGE, formatKeyHalfLife, validateKeyHalfLife } from "./validation";
+
+describe("the Key half-life of Energy graphs (feature 049)", () => {
+  const message = "The key half-life must be a whole number of seconds from 1 to 60.";
+
+  it("is 1 to 60 seconds in steps of 1, 16 by default", () => {
+    expect(KEY_HALF_LIFE_RANGE).toEqual({ min: 1, max: 60, step: 1 });
+    expect(DEFAULT_KEY_HALF_LIFE).toBe(16);
+  });
+
+  it.each([1, 16, "16", 30, 60])("accepts %j", (v) => {
+    expect(validateKeyHalfLife(v)).toBeNull();
+  });
+
+  it.each([0, 61, 2.5, -1, "", "abc", Number.NaN])("refuses %j with the message of the server", (v) => {
+    expect(validateKeyHalfLife(v)).toBe(message);
+  });
+
+  it("reads out in seconds", () => {
+    expect(formatKeyHalfLife(16)).toBe("16 s");
+  });
+});

@@ -444,6 +444,24 @@ export function formatHalfLife(value: number): string {
   return `${value} s`;
 }
 
+/** Key half-life of Energy graphs (feature 049): the seconds in which the votes of both key areas halve, a whole number from 1 to 60. */
+export const KEY_HALF_LIFE_RANGE = { min: 1, max: 60, step: 1 } as const;
+export const DEFAULT_KEY_HALF_LIFE = 16; // measured on the sample files: the key changes no more than about once in 5 s
+
+const keyHalfLifeMessage = `The key half-life must be a whole number of seconds from ${KEY_HALF_LIFE_RANGE.min} to ${KEY_HALF_LIFE_RANGE.max}.`;
+
+/** Returns an error message, or null when Key half-life is a whole number from 1 to 60 (the backend's message). */
+export function validateKeyHalfLife(value: string | number): string | null {
+  const n = parseNumber(value);
+  const ok = Number.isFinite(n) && Number.isInteger(n) && n >= KEY_HALF_LIFE_RANGE.min && n <= KEY_HALF_LIFE_RANGE.max;
+  return ok ? null : keyHalfLifeMessage;
+}
+
+/** The readout beside the slider and the summary item: "16 s". */
+export function formatKeyHalfLife(value: number): string {
+  return `${value} s`;
+}
+
 /** The readout beside the slider and the summary item: "8 notes". */
 export function formatSpirographNotes(value: number): string {
   return `${value} notes`;

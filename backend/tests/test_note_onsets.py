@@ -370,10 +370,13 @@ def test_a_trill_makes_fewer_starts_and_the_bass_notes_around_it_still_start():
     got = no.onset_starts(windows, channel, channel, RATE)
     inside = lambda starts: starts[(starts > 1.55) & (starts < 2.7)]
     assert len(inside(got)) < len(inside(plain))
+    # Within 20 ms: since each note is read at its own frequency (feature 049's revision 2), the bass notes that start on the middle of a 60 ms window
+    # (0.75 s, 2.25 s) rise in G#2, A2 and A#2 only, and their band from G2 to B2 (about 25 Hz wide) smears the rise of a 110 Hz note, so
+    # the start lands up to 16 ms late. The others are within 7 ms.
     for at in (0.25, 0.75, 1.25, 2.25, 2.75, 3.25):  # the bass notes but the one at 1.75 s (inside the trill it is not asserted)
-        assert np.abs(got - at).min() < 0.01
+        assert np.abs(got - at).min() < 0.02
     bass = trill_over_bass(trill=False)
-    assert np.allclose(no.onset_starts(windows_of(bass), bass, bass, RATE), 0.25 + 0.5 * np.arange(7), atol=0.01)  # no trill: nothing left out
+    assert np.allclose(no.onset_starts(windows_of(bass), bass, bass, RATE), 0.25 + 0.5 * np.arange(7), atol=0.02)  # no trill: nothing left out
 
 
 # --- feature 048: the rise of each note and where each start came from ---------------------------------------------------------

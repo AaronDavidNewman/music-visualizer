@@ -43,6 +43,8 @@ export interface JobResult {
   vote_limit: number;
   /** Energy graphs: the decay half-life of the recent notes in seconds, 0.25 to 10 (feature 048); sent and echoed for every picture. */
   half_life: number;
+  /** Energy graphs: the key half-life of the key votes in seconds, 1 to 60 (feature 049); sent and echoed for every picture. */
+  key_half_life: number;
   /** Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord, Spirograph and Rhythm Circles: the extra notes k, 1 to the number of notes of the picture (feature 044); sent and echoed for every picture. */
   extra_notes: number;
   /** Contour and Chromatic Wireframe: one .obj file for each frame was made besides the pictures (feature 045); false for the other pictures. */
@@ -99,6 +101,8 @@ export interface JobSettings {
   voteLimit: number;
   /** Energy graphs (feature 048): the decay half-life in seconds, 0.25 to 10 in steps of 0.25. */
   halfLife: number;
+  /** Energy graphs (feature 049): the key half-life in seconds, a whole number from 1 to 60. */
+  keyHalfLife: number;
   /** 1 to n, the number of notes of the picture (5, or Notes shown / Number of notes); 1 to 8 for the pictures that do not use it (feature 044). */
   extraNotes: number;
   /** Export 3D files (.obj) on or off (feature 045); sent for every picture, true only for Contour and Chromatic Wireframe. */
@@ -137,6 +141,7 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("spirograph_fade", String(settings.spirographFade));
   body.append("vote_limit", String(settings.voteLimit));
   body.append("half_life", String(settings.halfLife));
+  body.append("key_half_life", String(settings.keyHalfLife));
   body.append("extra_notes", String(settings.extraNotes));
   body.append("export_obj", String(settings.exportObj));
   body.append("decay_low", String(settings.decayLow));

@@ -22,6 +22,16 @@ RATE_MESSAGE = "The decay rate must be a whole number from 1 to 10."
 OLD_RATE_MESSAGE = "The decay rate must be a number from 0.25 to 4 in steps of 0.25."
 DISTANCE_MESSAGE = "The minimum distance must be a number from 100 to 2000 milliseconds."
 C4, C5 = 27, 39  # the letter C in two octaves
+C6, C7 = 51, 63
+# Since each note is read at its own frequency (feature 049's revision 2) a steady tone leaks into the notes next to it, by up to
+# 22 percent of its strength for C4 at this window (6 percent for C6): the Threshold of 10 percent hides that, and a note from C6 up
+# keeps its leakage under it, so that only the tone's own letter is charged.
+CLEAN = {"threshold": "10"}
+C6, C7 = 51, 63
+# Since each note is read at its own frequency (feature 049's revision 2) a steady tone leaks into the notes next to it, by up to
+# 22 percent of its strength for C4 at this window (6 percent for C6): the Threshold of 10 percent hides that, and a note from C6 up
+# keeps its leakage under it, so that only the tone's own letter is charged.
+CLEAN = {"threshold": "10"}
 WINDOW, STEP = 4096, 4410  # the window of the requests and the length of a frame at 10 frames a second, in samples
 SAMPLES = 27 * STEP + WINDOW
 WHOLE = 26  # the last frame whose windows all lie wholly inside the file: the windows are 60 ms apart (2646 samples, feature 043), so the last ones overhang the end of the file and see the tone cut off, which lights other letters
@@ -191,7 +201,7 @@ def test_the_beat_is_measured_for_this_type_with_the_local_peaks_settings_and_no
 
 
 def test_a_steady_c_charges_the_circle_at_the_top_and_its_two_neighbours_on_the_ring_light_up(client):
-    job = chromatic(client, tone_file(C4)).json()
+    job = chromatic(client, tone_file(C6), **CLEAN).json()
     assert job["step_samples"] == 2646
     table = lookup_table(COLORMAP)
     first = tuple(int(v) for v in table[0])  # the color of a circle with no points
@@ -212,15 +222,15 @@ def test_the_same_note_an_octave_up_lights_the_same_circles(client):
     # of the octaves is exact)
     first = tuple(int(v) for v in lookup_table(COLORMAP)[0])
     lit = []
-    for note in (C4, C5):
-        job = chromatic(client, tone_file(note)).json()
+    for note in (C6, C7):
+        job = chromatic(client, tone_file(note), **CLEAN).json()
         last = picture(client, job, WHOLE)
         lit.append([position for position in range(12) if color_at_position(last, position) != first])
     assert lit[0] == lit[1] == [0, 1, 11]  # C at the top and its two neighbours on the ring, G and F
 
 
 def test_another_letter_is_drawn_at_its_own_place_on_the_ring(client):
-    job = chromatic(client, tone_file(C4 + 7)).json()  # G
+    job = chromatic(client, tone_file(C6 + 7), **CLEAN).json()  # G
     last = picture(client, job, job["frame_count"] - 1)
     first = tuple(int(v) for v in lookup_table(COLORMAP)[0])
     assert color_at_position(last, 1) != first  # G is the second place of the ring
@@ -384,12 +394,16 @@ def test_a_real_beat_goes_through_the_whole_colormap_from_the_first_color_to_the
 # --- the threshold (feature 037) ----------------------------------------------------------------------------------------------
 
 THRESHOLD_MESSAGE = "The threshold must be a number from 0 to 10."
-E4 = 31  # the letter E
+E4, E6 = 31, 55  # the letter E
 
 
-def loud_and_faint_file(faint=0.008):
-    """C4 at 0.4 and E4 at a fiftieth of that (2 percent of the loudest), both in the centre of the spectrum position of their note, for 28 windows."""
-    return wav_bytes(0.4 * note_tone(C4, 3.0)[:SAMPLES] + faint * note_tone(E4, 3.0)[:SAMPLES])
+def loud_and_faint_file(faint=0.02):
+    """C6 at 0.4 and E6 at a twentieth of that (5 percent of the loudest), both at the frequency of their note, for 28 windows.
+
+    C6 rather than C4, and 5 percent rather than 2: the leakage of the loud tone (up to 6 percent next to C6, about 1 percent at E6) is
+    then hidden by the same Threshold of 10 percent that hides the faint note (feature 049's revision 2).
+    """
+    return wav_bytes(0.4 * note_tone(C6, 3.0)[:SAMPLES] + faint * note_tone(E6, 3.0)[:SAMPLES])
 
 
 def circle_color(client, job, letter, index=-1):
@@ -401,13 +415,13 @@ def test_the_threshold_removes_the_faint_note_from_the_picture_and_without_it_th
     first = tuple(int(v) for v in lookup_table(COLORMAP)[0])  # a circle with no points
     data = loud_and_faint_file()
     e = cd.letter_at(cd.ring_position(7))  # the letter E is 7 (counting from A)
-    for text in (None, "0", "1"):  # off, and 1 percent: the faint note (2 percent of the loudest) is above the floor and charges its circle (the exact boundary is tested on arrays)
+    for text in (None, "0", "1"):  # off, and 1 percent: the faint note (5 percent of the loudest) is above the floor and charges its circle (the exact boundary is tested on arrays)
         fields = {} if text is None else {"threshold": text}
         assert circle_color(client, chromatic(client, data, **fields).json(), e) != first, text
-    job = chromatic(client, data, threshold="5").json()
-    assert circle_color(client, job, e) == first  # 2 percent is under 5 percent: E is never charged
+    job = chromatic(client, data, threshold="10").json()
+    assert circle_color(client, job, e) == first  # 5 percent (and the leakage of C6) is under 10 percent: E is never charged
     assert circle_color(client, job, 3) != first  # the loud C is
-    assert job["threshold"] == 5
+    assert job["threshold"] == 10
 
 
 @pytest.mark.parametrize("text, value", [("1", 1), ("5", 5), ("10", 10), ("2.5", 2.5), ("0", 0)])

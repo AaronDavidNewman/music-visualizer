@@ -354,10 +354,15 @@ def test_recovers_after_a_window_limit_error(client, monkeypatch):
 
 
 def note_tone(note, seconds=1.0, window=4096):
-    """A tone at the exact centre of the spectrum position the analysis reads for this note."""
+    """A tone at the exact frequency of this note, where the analysis reads it (feature 049's revision 2).
+
+    Until then the analysis read the nearest spectrum bin, and this tone sat at the centre of that bin, up to half a bin off the note. ``window`` is
+    kept so that the callers need not change; the frequency no longer depends on it. A tone that sounds for a whole window still leaks into the
+    other notes (by about 30 to 40 dB less a few semitones away, like any real tone), so no test can count on the other notes being exactly 0.
+    """
     from app.services.note_analysis import NoteBinAnalyzer
 
-    return tone(NoteBinAnalyzer(SR, window).bin_indices[note] * SR / window, seconds)
+    return tone(NoteBinAnalyzer(SR, window).frequencies[note], seconds)
 
 
 def test_frame_images_are_the_image_size_and_exactly_three_to_two(client):

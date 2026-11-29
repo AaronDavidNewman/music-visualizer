@@ -1,0 +1,270 @@
+"""The key area and its quality (feature 049): the points, the per-start voting, the frames and the colormap places.
+
+Everything is tested on small arrays made by hand, with no audio (the whole path through the analysis is measured by
+``specs/049-key-area-quality/tools/verify_keys.py``).
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from app.services import key_area as ka
+
+C, CS, D, DS, E, F, FS, G, GS, A, AS, B = range(12)
+
+
+def column_of(pitch, octave=3):
+    """An analysis column (0 = A1) of a pitch counted from C: C is column 3, 15, 27 ..."""
+    return (pitch - ka.PITCH_OF_COLUMN_0) % 12 + 12 * octave
+
+
+def amounts_of(*starts):
+    """``StartAmounts`` ``(starts, 84)``: each start a list of pitches (counted from C), each adding 1 in octave 3."""
+    out = np.zeros((len(starts), ka.NOTES))
+    for row, pitches in enumerate(starts):
+        for pitch in pitches:
+            out[row, column_of(pitch)] += 1.0
+    return out
+
+
+def pitch_of(*starts):
+    """``PitchAmounts`` ``(starts, 12)`` made directly."""
+    out = np.zeros((len(starts), 12))
+    for row, pitches in enumerate(starts):
+        for pitch in pitches:
+            out[row, pitch] += 1.0
+    return out
+
+
+# --- the setting ----------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [1, 16, 60, 2.0, np.float64(30)])
+def test_a_whole_number_of_seconds_from_1_to_60_is_a_key_half_life(value):
+    assert ka.check_key_half_life(value) == float(value)
+
+
+@pytest.mark.parametrize("value", [0, 61, 2.5, 0.5, True, "16", float("nan"), float("inf"), None])
+def test_anything_else_is_refused_with_the_message(value):
+    with pytest.raises(ValueError, match="The key half-life must be a whole number of seconds from 1 to 60."):
+        ka.check_key_half_life(value)
+
+
+def test_the_default_is_16_seconds():
+    assert ka.DEFAULT_KEY_HALF_LIFE == 16.0 and ka.check_key_half_life(ka.DEFAULT_KEY_HALF_LIFE) == 16.0
+
+
+# --- pitch amounts and key points ------------------------------------------------------------------------------------------
+
+
+def test_the_amounts_of_a_pitch_are_summed_over_its_octaves():
+    amounts = np.zeros((2, 84))
+    amounts[0, [3, 15, 27]] = [1.0, 2.0, 0.5]  # three C's
+    amounts[1, 0] = 4.0  # A1
+    pitch = ka.pitch_amounts(amounts)
+    assert pitch.shape == (2, 12)
+    assert pitch[0, C] == 3.5 and pitch[0].sum() == 3.5
+    assert pitch[1, A] == 4.0 and pitch[1].sum() == 4.0
+
+
+@pytest.mark.parametrize("amounts", [np.zeros(84), np.zeros((2, 80)), np.full((2, 84), -1.0), np.full((2, 84), np.nan), "abc"])
+def test_pitch_amounts_refuse_what_is_not_start_amounts(amounts):
+    with pytest.raises(ValueError):
+        ka.pitch_amounts(amounts)
+
+
+def test_one_c_gives_each_key_the_points_of_its_interval():
+    # C is the tonic of C (4), the major 7th of C# and the minor 7th of D (1), the major 6th of D# and the minor 6th of E (2),
+    # the 5th of F (3), the tritone of F# (0), the 4th of G (3), the major 3rd of G# and the minor 3rd of A (2), the major 2nd of
+    # A# (1) and the minor 2nd of B (0)
+    assert ka.key_points(pitch_of([C]))[0].tolist() == [4, 1, 1, 2, 2, 3, 0, 3, 2, 2, 1, 0]
+
+
+def test_the_points_are_linear_in_the_amounts_and_follow_the_pitch():
+    rng = np.random.default_rng(1)
+    a, b = rng.random((3, 12)), rng.random((3, 12))
+    assert np.allclose(ka.key_points(2 * a + b), 2 * ka.key_points(a) + ka.key_points(b))
+    assert np.allclose(ka.key_points(pitch_of([G]))[0], np.roll(ka.key_points(pitch_of([C]))[0], G))
+
+
+def test_a_note_ranks_the_keys_by_its_interval_from_their_tonic():
+    points = ka.key_points(pitch_of([E]))[0]
+    assert points[E] == 4
+    assert points[A] == points[B] == 3  # E is the 5th of A and the 4th of B
+    assert {k for k in range(12) if points[k] == 2} == {C, CS, G, GS}  # E is a third of C and C#, a sixth of G and G#
+    assert {k for k in range(12) if points[k] == 1} == {D, F, FS}  # E is the major 2nd of D, the major 7th of F, the minor 7th of F#
+    assert points[DS] == points[AS] == 0  # E is the minor 2nd of D# and the tritone of A#
+
+
+# --- the votes, start by start ---------------------------------------------------------------------------------------------
+
+
+def test_the_votes_fade_by_the_half_life_between_starts():
+    votes, leaders, quality = ka.vote_keys([0.0, 16.0], pitch_of([C], []), 16)
+    assert np.allclose(votes[0], ka.key_points(pitch_of([C]))[0])
+    assert np.allclose(votes[1], votes[0] / 2)  # one half-life later, nothing added
+    assert leaders.tolist() == [C, C]
+
+
+def test_before_any_vote_there_is_no_leader():
+    votes, leaders, quality = ka.vote_keys([0.5, 1.0], pitch_of([], [D]), 16)
+    assert leaders.tolist() == [-1, D] and (votes[0] == 0).all() and (quality[0] == 0).all()
+
+
+def test_a_tie_keeps_the_leader_and_otherwise_goes_to_the_lowest_from_c():
+    # G alone: G leads. Then C once, equal in amount: C gets 4 + G's 3 = 7 ... make an exact tie instead:
+    pitch = np.zeros((2, 12))
+    pitch[0, G] = 1.0  # G 4, C 3, D 3, ...
+    pitch[1, C] = 1.0  # C +4, G +3: after it C has 7 and G 7: a tie, G stays
+    votes, leaders, _ = ka.vote_keys([0.0, 0.0], pitch, 16)
+    assert votes[1, C] == votes[1, G] == 7 and leaders.tolist() == [G, G]
+    votes, leaders, _ = ka.vote_keys([0.0], pitch[1:] + pitch[:1], 16)  # both at once: a tie from nothing goes to the lowest, C
+    assert leaders.tolist() == [C]
+
+
+def test_a_cadence_with_a_dominant_seventh_puts_its_tonic_first_in_every_key():
+    for tonic in range(12):
+        for third in (4, 3):  # major and minor
+            progression = [
+                [tonic, tonic + third, tonic + 7],
+                [tonic + 5, tonic + 5 + third, tonic + 12],
+                [tonic + 7, tonic + 11, tonic + 14, tonic + 17],  # V7
+                [tonic, tonic + third, tonic + 7],
+            ]
+            starts = [[p % 12 for p in chord] for chord in progression] * 3
+            times = np.arange(len(starts)) * 0.5
+            _, leaders, _ = ka.vote_keys(times, pitch_of(*starts), 16)
+            assert (leaders[4:] == tonic).all(), (tonic, third, leaders)
+
+
+def test_the_inputs_are_not_changed():
+    times = np.array([0.0, 1.0])
+    pitch = pitch_of([C, E, G], [F, A, C])
+    before = (times.copy(), pitch.copy())
+    ka.vote_keys(times, pitch, 16)
+    assert np.array_equal(times, before[0]) and np.array_equal(pitch, before[1])
+
+
+@pytest.mark.parametrize("times, pitch", [([1.0, 0.5], np.zeros((2, 12))), ([0.0], np.zeros((2, 12))), ([0.0], np.zeros((1, 11))), ([0.0], -np.ones((1, 12)))])
+def test_vote_keys_refuses_bad_starts(times, pitch):
+    with pytest.raises(ValueError):
+        ka.vote_keys(times, pitch, 16)
+
+
+# --- the quality ------------------------------------------------------------------------------------------------------------
+
+
+def test_the_major_and_minor_degrees_of_the_leader_feed_the_two_quality_totals():
+    # C leads (C given first, loudly); then every pitch once: major gets E, A, B; minor gets D#, G#, A#
+    pitch = np.zeros((2, 12))
+    pitch[0, C] = 10.0
+    pitch[1] = 1.0
+    pitch[1, [E, A, B]] = [1.0, 2.0, 4.0]  # major 7
+    pitch[1, [DS, GS, AS]] = [0.5, 0.25, 0.125]  # minor 0.875
+    _, leaders, quality = ka.vote_keys([0.0, 0.0], pitch, 16)
+    assert leaders.tolist() == [C, C]
+    assert quality[1].tolist() == [7.0, 0.875]
+
+
+def test_the_tonic_fourth_fifth_second_and_tritone_give_no_quality():
+    pitch = pitch_of([C], [C, D, F, FS, G], [C, CS])
+    pitch[0, C] = 10.0  # C leads throughout
+    _, leaders, quality = ka.vote_keys([0.0, 1.0, 2.0], pitch, 16)
+    assert leaders.tolist() == [C, C, C] and (quality == 0).all()
+
+
+def test_the_quality_fades_at_the_key_half_life():
+    _, _, quality = ka.vote_keys([0.0, 0.0, 8.0], pitch_of([C, C, C], [E], []), 8)
+    assert quality[1].tolist() == [1.0, 0.0] and np.allclose(quality[2], [0.5, 0.0])
+
+
+def test_a_change_of_leader_resets_the_quality_before_the_new_leaders_notes_count():
+    # C leads with its major third; then a loud G with B (G's major third) and A# (G's minor third): G takes the lead
+    pitch = np.zeros((3, 12))
+    pitch[0, [C, E]] = [3.0, 1.0]  # C 14, E 10, G 11
+    pitch[1, E] = 0.5  # C stays ahead (about 14.4 against 11.6 for E)
+    pitch[2, [G, B, AS]] = [5.0, 1.0, 0.5]  # G about 34.5 against C about 30.9
+    _, leaders, quality = ka.vote_keys([0.0, 1.0, 2.0], pitch, 16)
+    assert leaders.tolist() == [C, C, G]
+    assert quality[1, 0] > 1.0  # two E's for C, faded a little
+    assert quality[2].tolist() == [1.0, 0.5]  # reset, then only this start's B (major) and A# (minor) for G
+
+
+def test_a_tie_that_keeps_the_leader_does_not_reset_the_quality():
+    pitch = np.zeros((2, 12))
+    pitch[0, [G, B]] = [1.0, 1.0]  # G 4 + 2 = 6, C 3 + 1 = 4; B is G's major third: major 1
+    pitch[1, C] = 2.0  # C +8 = 12, G +6 = 12: a tie, G stays (C is G's fourth: no quality)
+    votes, leaders, quality = ka.vote_keys([0.0, 0.0], pitch, 16)
+    assert votes[1, C] == votes[1, G] == 12
+    assert leaders.tolist() == [G, G] and quality[1].tolist() == [1.0, 0.0]
+
+
+# --- the frames ---------------------------------------------------------------------------------------------------------------
+
+
+def test_a_frame_takes_the_state_after_its_last_start_faded_to_its_moment():
+    times = np.array([1.0, 3.0])
+    votes, leaders, quality = ka.vote_keys(times, pitch_of([C, E], [G]), 4)
+    moments = np.array([0.5, 1.0, 2.0, 3.0, 7.0])
+    at = ka.frame_votes(times, votes, moments, 4)
+    assert (at[0] == 0).all()  # before the first start
+    assert np.allclose(at[1], votes[0]) and np.allclose(at[2], votes[0] * 2 ** (-1 / 4))
+    assert np.allclose(at[3], votes[1]) and np.allclose(at[4], votes[1] / 2)
+    assert ka.frame_leaders(times, leaders, moments).tolist() == [-1, C, C, G, G]  # at 3 s G (about 7.54) passes C (about 7.24)
+    assert np.allclose(ka.frame_quality(times, quality, moments, 4)[2], quality[0] * 2 ** (-1 / 4))
+
+
+def test_the_frame_rate_changes_nothing_at_the_same_moments():
+    times = np.array([0.2, 0.9, 1.7, 2.3])
+    pitch = pitch_of([C, E, G], [F, A, C], [G, B, D, F], [C, E, G])
+    amounts = amounts_of([C, E, G], [F, A, C], [G, B, D, F], [C, E, G])
+    slow = ka.key_area_data(times, amounts, (np.arange(30) + 0.5) / 10, 16)
+    fast = ka.key_area_data(times, amounts, (np.arange(90) + 0.5) / 30, 16)
+    # frame f at 10 fps is at (f + 0.5) / 10 = (3 f + 1.5) / 30: frame 3 f + 1 at 30 fps
+    for f in range(30):
+        assert np.allclose(slow.votes[f], fast.votes[3 * f + 1]) and slow.leaders[f] == fast.leaders[3 * f + 1]
+        assert np.allclose(slow.quality_levels[f], fast.quality_levels[3 * f + 1])
+    assert np.allclose(ka.vote_keys(times, pitch, 16)[0][-1] * 2 ** (-(2.95 - 2.3) / 16), slow.votes[-1])  # the last frame, 2.95 s
+
+
+# --- the colormap places --------------------------------------------------------------------------------------------------------
+
+
+def test_the_key_levels_are_shares_of_the_leaders_votes():
+    votes = np.zeros((2, 12))
+    votes[0, [C, G, A]] = [8.0, 6.0, 2.0]
+    levels = ka.key_levels(votes)
+    assert levels[0, C] == 1.0 and levels[0, G] == 0.75 and levels[0, A] == 0.25 and levels[0, D] == 0.0
+    assert (levels[1] == 0).all()  # no votes
+
+
+def test_the_quality_levels_use_the_leaders_votes_and_do_not_depend_on_each_other():
+    votes = np.zeros((3, 12))
+    votes[:, C] = 20.0
+    quality = np.array([[3.0, 0.0], [1.5, 6.0], [0.0, 0.0]])
+    levels = ka.quality_levels(quality, votes, np.array([C, C, -1]))
+    assert np.allclose(levels[0], [1.0, 0.0])  # 3 / (0.15 x 20) = 1
+    assert np.allclose(levels[1], [0.5, 1.0])  # 1.5 / 3 and min(6 / 3, 1)
+    assert (levels[2] == 0).all()  # no leader
+
+
+def test_key_area_data_has_one_row_per_frame_in_every_field_and_nothing_before_the_first_start():
+    data = ka.key_area_data([1.0, 2.0], amounts_of([C, E, G], [G, B, D, F]), (np.arange(40) + 0.5) / 10, 16)
+    assert data.frame_count == 40
+    assert data.votes.shape == (40, 12) and data.leaders.shape == (40,) and data.quality.shape == (40, 2)
+    assert data.key_levels.shape == (40, 12) and data.quality_levels.shape == (40, 2)
+    assert data.leaders.dtype == np.int64
+    assert (data.leaders[:10] == -1).all() and (data.key_levels[:10] == 0).all() and (data.quality_levels[:10] == 0).all()
+    assert (data.key_levels.max(axis=1)[10:] == 1).all()
+
+
+def test_no_starts_give_no_votes_anywhere():
+    data = ka.key_area_data(np.zeros(0), np.zeros((0, 84)), (np.arange(5) + 0.5) / 10, 16)
+    assert (data.leaders == -1).all() and (data.key_levels == 0).all() and (data.quality_levels == 0).all()
+
+
+def test_key_area_data_refuses_a_bad_half_life():
+    with pytest.raises(ValueError):
+        ka.key_area_data([1.0], amounts_of([C]), [0.5], 0)
+    assert math.isclose(ka.QUALITY_SHARE, 0.15)

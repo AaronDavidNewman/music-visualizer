@@ -70,7 +70,7 @@ def test_the_response_has_the_usual_keys_and_nothing_extra_for_contour(client):
     assert set(job) == {
         "job_id", "file_name", "sample_rate", "duration_seconds", "window_size", "frame_rate", "frame_count",
         "threshold", "image_type", "colormap", "resolution", "note_count", "interpolate",
-        "gaussian", "beat_coloring", "peak_distance", "note_layout", "decay_rate", "wave_count", "polar_notes", "polychord_notes", "polychord_min_copies", "polychord_max_copies", "polychord_rotation", "spirograph_notes", "spirograph_history", "spirograph_fade", "vote_limit", "half_life", "extra_notes", "export_obj", "obj_url", "decay_low", "decay_medium", "decay_high", "decay_saturated",
+        "gaussian", "beat_coloring", "peak_distance", "note_layout", "decay_rate", "wave_count", "polar_notes", "polychord_notes", "polychord_min_copies", "polychord_max_copies", "polychord_rotation", "spirograph_notes", "spirograph_history", "spirograph_fade", "vote_limit", "half_life", "key_half_life", "extra_notes", "export_obj", "obj_url", "decay_low", "decay_medium", "decay_high", "decay_saturated",
         "step_samples", "window_count", "frame_url_template",
     }  # fmt: skip
     for key in REMOVED:
@@ -181,11 +181,12 @@ def test_a_threshold_changes_the_contour_by_hiding_a_faint_note(client):
     shown = post(client, data, threshold="0").json()
     middle = hidden["frame_count"] // 2
     assert frame_bytes(client, hidden, middle) != frame_bytes(client, shown, middle)
-    # and a threshold that hides almost nothing (only the leakage of the loud note, far below the faint note) changes the picture
-    # far less: at the size of the frame the contour of such a tiny value moves by a fraction of a pixel, not by nothing
-    big = np.abs(frame_image(client, hidden, middle).astype(int) - frame_image(client, shown, middle).astype(int)).mean()
-    small = np.abs(frame_image(client, post(client, data, threshold="0.1").json(), middle).astype(int) - frame_image(client, shown, middle).astype(int)).mean()
-    assert small < big / 5, (small, big)
+    # 1 percent hides the leakage of the loud note into its neighbours (a few percent, since each note is read at its own frequency:
+    # feature 049's revision 2) but not the faint note, so 5 percent still changes the picture more
+    leakage_only = post(client, data, threshold="1").json()
+    assert frame_bytes(client, hidden, middle) != frame_bytes(client, leakage_only, middle)
+    # and a threshold under the noise floor (a thousandth of the loudest) hides nothing the floor has not already cut
+    assert frame_bytes(client, post(client, data, threshold="0.05").json(), middle) == frame_bytes(client, shown, middle)
 
 
 @pytest.mark.parametrize("name", COLORMAPS)

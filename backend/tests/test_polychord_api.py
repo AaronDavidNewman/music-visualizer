@@ -229,7 +229,7 @@ def test_the_frames_are_what_the_library_draws_from_what_the_job_gave_write_fram
     job = poly(client, pulse_wav(), polychord_notes="8", polychord_min_copies="2", polychord_max_copies="10", polychord_rotation="45").json()
     (values, kwargs), = calls
     data = kwargs["polychord"]
-    pc.write_polychord_frames(values, kwargs["beat"], data.tempos, kwargs["polychord_settings"], data.frame_rate, kwargs["colormap"], tmp_path / "expected", WIDTH, HEIGHT)
+    pc.write_polychord_frames(values, kwargs["beat"], data.tempos, kwargs["polychord_settings"], data.frame_rate, kwargs["colormap"], tmp_path / "expected", WIDTH, HEIGHT, kwargs["extra_notes"])  # the Extra notes the job used (2 by default)
     expected = [(tmp_path / "expected" / f"frame_{i:06d}.png").read_bytes() for i in range(job["frame_count"])]
     assert served_bytes(client, job) == expected
     assert any(picture(client, job, i).any() for i in range(job["frame_count"]))  # something was drawn

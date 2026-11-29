@@ -13,7 +13,7 @@ const EXPECTED: Record<string, string[]> = {
   decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance"],
   "decay-exp": [...COMMON_TOP, "decay-rate", "extra-notes", "note-layout", "peak-distance"],
   "polar-chords": [...COMMON_TOP, "polar-notes", "extra-notes", "note-layout", "peak-distance"],
-  "energy-graphs": [...COMMON_TOP, "half-life"], // feature 048: the Decay half-life; the data is not smoothed
+  "energy-graphs": [...COMMON_TOP, "half-life", "key-half-life"], // feature 048: the Decay half-life; feature 049: the Key half-life; the data is not smoothed
   "chromatic-decay": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "peak-distance"],
   "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance"], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance"], // the controls of Chromatic Decay (feature 039)
@@ -36,7 +36,7 @@ describe("the groups", () => {
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
       ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
       ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
-      ["energy-graphs", "Energy graphs", ["half-life"]],
+      ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["obj-export", "3D export", ["export-obj"]],
       ["note-layout", "Note layout", ["note-layout"]],
@@ -351,8 +351,10 @@ describe("the groups of Energy graphs (features 034 and 048)", () => {
     expect(groupOf("half-life", "energy-graphs")).toBe("energy-graphs");
   });
 
-  it("show the Decay half-life for no other type", () => {
+  it("show the Decay half-life and the Key half-life for no other type", () => {
     for (const type of TYPES.filter((t) => t !== "energy-graphs")) expect(groupOf("half-life", type), type).toBeUndefined();
+    for (const type of TYPES.filter((t) => t !== "energy-graphs")) expect(groupOf("key-half-life", type), type).toBeUndefined();
+    expect(groupOf("key-half-life", "energy-graphs")).toBe("energy-graphs");
   });
 
   it("add no group to any other type and take no control of any other type", () => {

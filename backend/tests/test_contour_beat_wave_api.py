@@ -8,7 +8,7 @@ import pytest
 import app.routers.jobs as jobs
 
 from .frame_size import HEIGHT, WIDTH
-from .test_jobs_api import SR, client, leftovers, note_tone, wav_bytes  # noqa: F401
+from .test_jobs_api import SR, client, leftovers, note_tone, tone, wav_bytes  # noqa: F401
 from .test_peak_tile_colors_api import COLORMAP, TONE_NOTE, all_frames, post, pulse_wav
 from .test_resolution_api import picture, tiny
 
@@ -179,7 +179,10 @@ def test_a_silent_file_is_the_same_with_the_box_on_and_off(client):
 
 
 def test_a_file_in_which_no_beat_is_found_is_the_same_with_the_box_on_and_off(client):
-    audio = wav_bytes(0.5 * note_tone(TONE_NOTE, 4.0))
+    # a steady tone at 40 bins (430.7 Hz, the tone this test used until the analysis read the nearest bin): the local peaks of
+    # a steady tone are only ripples of its energy, and where they fall depends on the frequency; at 41 bins (441.4 Hz) the
+    # last ripple reaches frame 39 and the wave shows there
+    audio = wav_bytes(0.5 * tone(40 * SR / 4096, 4.0))
     off = all_frames(client, contour(client, audio).json())
     on = all_frames(client, contour(client, audio, beat_coloring="true").json())
     assert on == off

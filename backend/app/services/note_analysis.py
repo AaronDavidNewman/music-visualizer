@@ -2,8 +2,10 @@
 
 For each window the left and right channels are transformed with a real FFT and
 their magnitude spectra are averaged. Each of 88 notes (55 Hz, rising one
-semitone at a time) then reads the spectrum at position
-``int((window_size / sample_rate) * note_frequency)``, and is weighted by how
+semitone at a time) then reads the Fourier transform of the window at **its own frequency** (a transform at
+the 88 note frequencies, not the FFT bins: below about F#3 two semitones are closer than the 10.8 Hz between bins and
+shared a bin, so D2 and D#2 read the same number and the B-weighting made the upper one win; and the old ``int`` bins
+put C#4's bin halfway to C4, so every middle C lit C#4 as strongly), and is weighted by how
 sensitive the ear is at its frequency: the **B-weighting** curve (IEC 651), about
 -10.7 dB at A1 (55 Hz), -5 dB at A2, -1.7 dB at A3, -0.2 dB at C5, about 0 dB from A5 to A6 and
 a little less above (-0.5 dB at A7) (``b_weighting()``, ``note_weights()``). Low sounds are heard as quieter than
@@ -24,11 +26,11 @@ Order of operations:
        float64).
     4. Cut out each window, zero-padded to the window size - ``analyze_channels()`` - two arrays
        ``(windows in the chunk, window_size)``.
-    5. Transform each window - ``NoteBinAnalyzer._note_values()`` - a real FFT of each channel; the two magnitude
-       spectra are averaged.
-    6. Read the 88 notes - ``NoteBinAnalyzer._note_values()`` - the average spectrum at the bin of each note's
-       frequency, times the note's B-weighting gain (``NoteWeights`` ``(88,)``, from ``note_weights()``):
-       ``NoteStrengths`` ``(windows, 88)``.
+    5. Transform each window at the 88 note frequencies - ``NoteBinAnalyzer._note_values()`` - each channel times
+       ``NoteBinAnalyzer.basis`` (``NoteBasis`` ``(window_size, 176)``) gives the real and imaginary parts at each note;
+       the two channels' magnitudes are averaged.
+    6. Weight the 88 notes - ``NoteBinAnalyzer._note_values()`` - times the note's B-weighting gain (``NoteWeights``
+       ``(88,)``, from ``note_weights()``): ``NoteStrengths`` ``(windows, 88)``.
     7. Return everything (steps 2 to 7 are inside ``analyze_channels()``) - ``analyze_channels()`` - an
        ``AnalysisResult`` with the strengths, the window starts, the step and the sample rate (``analyze_wav()`` reads
        the file first, then does steps 2 to 7).
@@ -44,7 +46,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from .array_types import ArrayLike, NoteFrequencies, NoteStrengths, NoteWeights, RawSamples, Samples, WindowPositions, WindowStarts, WindowTimes
+from .array_types import ArrayLike, NoteBasis, NoteFrequencies, NoteStrengths, NoteWeights, RawSamples, Samples, WindowPositions, WindowStarts, WindowTimes
 
 NOTE_COUNT = 88
 BASE_FREQUENCY = 55.0
@@ -101,8 +103,11 @@ class NoteBinAnalyzer:
 
     Attributes:
         ``frequencies``: ``NoteFrequencies`` ``(88,)`` - the frequency in hertz of each note.
-        ``bin_indices``: ``Indices`` ``(88,)`` - the index into the spectrum of a window (its FFT bin) that each note
-            reads: ``int((window_size / sample_rate) * frequency)``.
+        ``bin_indices``: ``Indices`` ``(88,)`` - the FFT bin nearest each note,
+            ``floor((window_size / sample_rate) * frequency + 0.5)``; no longer read (the notes are read at their own
+            frequencies with :attr:`basis`), kept for the check of the sample rate and for tests that place a tone on a bin.
+        ``basis``: ``NoteBasis`` ``(window_size, 176)`` - the cosines and then the sines of each note's frequency at each
+            sample of a window; a window times it gives the real and imaginary parts of its Fourier transform at the 88 notes.
         ``weights``: ``NoteWeights`` ``(88,)`` - the B-weighting factor each note's strength is multiplied by.
     """
 
@@ -122,8 +127,10 @@ class NoteBinAnalyzer:
         self.frequencies = note_frequencies()
         self.weights = note_weights()
         self.bin_indices = np.array(
-            [int((self.window_size / sample_rate) * f) for f in self.frequencies], dtype=np.intp
+            [math.floor((self.window_size / sample_rate) * f + 0.5) for f in self.frequencies], dtype=np.intp
         )
+        phase = 2.0 * np.pi * np.outer(np.arange(self.window_size), self.frequencies) / sample_rate
+        self.basis = np.hstack([np.cos(phase), np.sin(phase)])
 
         last_usable = self.window_size // 2
         too_high = np.flatnonzero(self.bin_indices > last_usable)
@@ -175,12 +182,16 @@ class NoteBinAnalyzer:
 
         Returns:
             ``NoteStrengths`` ``(..., 88)`` - for each window (each row of the buffers) the strength of each of the 88
-            notes: the average of the two channels' magnitude spectra at the bin of each note, times the note's
-            B-weighting factor.
+            notes: the average of the two channels' magnitudes of the Fourier transform at each note's own frequency
+            (:attr:`basis`), times the note's B-weighting factor.
         """
-        left_mag = np.abs(np.fft.rfft(left, n=self.window_size, axis=-1))
-        right_mag = np.abs(np.fft.rfft(right, n=self.window_size, axis=-1))
-        return ((left_mag + right_mag) / 2)[..., self.bin_indices] * self.weights
+        basis: NoteBasis = self.basis[: left.shape[-1]]  # the missing samples of a short buffer are zeros: they add nothing
+        notes = self.frequencies.shape[0]
+        left_parts = left @ basis
+        right_parts = right @ basis
+        left_mag = np.hypot(left_parts[..., :notes], left_parts[..., notes:])
+        right_mag = np.hypot(right_parts[..., :notes], right_parts[..., notes:])
+        return ((left_mag + right_mag) / 2) * self.weights
 
 
 @dataclass(frozen=True)

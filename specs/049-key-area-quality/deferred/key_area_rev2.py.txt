@@ -1,0 +1,382 @@
+"""The ``key_area``: which key the music suggests now, and whether it sounds major or minor, for the Energy graphs (feature 049).
+
+The key is found by voting, as the tempo of Rhythm Circles is:
+
+* **The amounts.** At every note start (the starts of ``recent_notes``: those of Rhythm Circles, trills left out) each note
+  whose rise is at least half of the largest adds its quasi-decibel value (``recent_notes.start_amounts``). The 84 notes are
+  summed by pitch name over their octaves (:func:`pitch_amounts`).
+* **The key points.** Each pitch gives each of the 12 keys its amount times the points of the interval from the key's tonic up
+  to the pitch (:data:`KEY_POINTS`, the user's values): 4 for the tonic itself, 3 for the fourth and the fifth, 2 for the minor
+  and major third and sixth, 1 for the major second and the minor and major seventh, nothing for the minor second and the
+  tritone (:func:`key_points`). On plain major triads the tonic and the key a fifth above tie (a tonic triad gives both the same);
+  a dominant seventh breaks the tie. The user accepted this and may add rules later.
+* **The votes.** Every key's total halves every **key half-life** seconds (the Key half-life setting, 1 to 60 s, default 16 s,
+  measured on the sample files) and grows by its points at each start. After each start the **leading key** is the one with
+  the most votes; on a tie the leader stays, else the lowest from C (:func:`vote_keys`).
+* **The quality.** Two more totals, **major** and **minor**, for the leading key only: a note at the major third, sixth or
+  seventh above the leader's tonic (4, 9, 11 semitones, :data:`MAJOR_DEGREES`) adds its amount to major, one at the minor third,
+  sixth or seventh (3, 8, 10, :data:`MINOR_DEGREES`) to minor. They fade at the same half-life, and **both are set to 0
+  whenever the leading key changes**, before the start's own notes are counted for the new leader.
+* **The frames.** Between two starts every total fades by the same factor, so the ranking cannot change: everything is
+  decided at the starts, and a frame takes the state after its last start, faded to its middle (``(f + 0.5) / frame rate``
+  seconds). The frame rate changes nothing (:func:`frame_votes`, :func:`frame_quality`, :func:`frame_leaders`).
+* **The colors.** A key bar is at ``votes / leading key's votes`` in the colormap (:func:`key_levels`); a quality bar at
+  ``min(total / (QUALITY_SHARE x leading key's votes), 1)``, the same scale for both and neither depending on the other, so a
+  passage that is neither major nor minor leaves both low (:func:`quality_levels`).
+
+This module knows nothing about the audio or the picture: it takes the start times and the amounts.
+
+Order of operations:
+    1. Check the key half-life - ``check_key_half_life()`` (called by ``key_area_data()``).
+    2. Sum the amounts of each start by pitch name - ``pitch_amounts()`` - ``PitchAmounts`` ``(starts, 12)``, from the
+       ``StartAmounts`` ``(starts, 84)`` of ``recent_notes``.
+    3. The points of each start for each key - ``key_points()`` (called by ``vote_keys()``) - ``KeyPoints`` ``(starts, 12)``.
+    4. Vote, start by start (fade, add the points, choose the leader, reset the quality when the leader changes, add the quality
+       points) - ``vote_keys()`` - ``KeyVotes`` ``(starts, 12)``, ``LeadingKeys`` ``(starts,)``, ``QualityVotes`` ``(starts, 2)``.
+    5. Sample them at the frames - ``frame_votes()`` - ``KeyVotes`` ``(frames, 12)``; ``frame_quality()`` - ``QualityVotes``
+       ``(frames, 2)``; ``frame_leaders()`` - ``LeadingKeys`` ``(frames,)``.
+    6. The places of the bars in the colormap - ``key_levels()`` - ``KeyLevels`` ``(frames, 12)``; ``quality_levels()`` -
+       ``QualityLevels`` ``(frames, 2)``; all in a ``KeyAreaData`` (``key_area_data()``, which ``recent_notes.recent_note_data()``
+       calls).
+"""
+
+import math
+import numbers
+from dataclasses import dataclass
+
+import numpy as np
+
+from .array_types import ArrayLike, KeyLevels, KeyPoints, KeyVotes, LeadingKeys, Moments, PitchAmounts, QualityLevels, QualityVotes, StartAmounts, StartTimes
+
+KEYS = 12  # the pitch names and the keys, C (0) to B (11)
+NOTES = 84  # the notes of the start amounts
+PITCH_OF_COLUMN_0 = 9  # analysis column 0 is A1: pitch A, 9 semitones above C
+# the points a note gives a key, by the semitones from the key's tonic up to the note (the user's values, Clarification 2)
+KEY_POINTS = (4, 0, 1, 2, 2, 3, 0, 3, 2, 2, 1, 1)
+MAJOR_DEGREES = (4, 9, 11)  # the major third, sixth and seventh above the tonic
+MINOR_DEGREES = (3, 8, 10)  # the minor third, sixth and seventh
+QUALITY_SHARE = 0.15  # a quality bar is at the last color when its total is this share of the leading key's votes (research Decision 5)
+NO_KEY = -1  # the leader before any vote
+
+MIN_KEY_HALF_LIFE = 1.0  # seconds
+MAX_KEY_HALF_LIFE = 60.0
+KEY_HALF_LIFE_STEP = 1.0
+DEFAULT_KEY_HALF_LIFE = 16.0  # measured: the shortest that keeps the key from changing more than about once in 5 s (research Decision 4)
+KEY_HALF_LIFE_MESSAGE = f"The key half-life must be a whole number of seconds from {MIN_KEY_HALF_LIFE:g} to {MAX_KEY_HALF_LIFE:g}."
+
+
+@dataclass(frozen=True)
+class KeyAreaData:
+    """The key area and its quality at every frame.
+
+    Attributes:
+        ``votes``: ``KeyVotes`` ``(frames, 12)`` - the vote total of each key at the middle of each frame.
+        ``leaders``: ``LeadingKeys`` ``(frames,)`` - the leading key at each frame, -1 before any vote.
+        ``quality``: ``QualityVotes`` ``(frames, 2)`` - the major and minor totals of the leading key at each frame.
+        ``key_levels``: ``KeyLevels`` ``(frames, 12)`` - the place of each key bar in the colormap, 0 to 1.
+        ``quality_levels``: ``QualityLevels`` ``(frames, 2)`` - the place of the major and the minor bar in the colormap, 0 to 1.
+    """
+
+    votes: KeyVotes
+    leaders: LeadingKeys
+    quality: QualityVotes
+    key_levels: KeyLevels
+    quality_levels: QualityLevels
+
+    @property
+    def frame_count(self) -> int:
+        """The number of frames: the length of axis 0 of ``key_levels``."""
+        return int(self.key_levels.shape[0])
+
+
+def check_key_half_life(value: object) -> float:
+    """Return ``value`` as a ``float`` when it is a whole number of seconds from 1 to 60 (a bool, a string, a non-finite number
+    or a fraction is refused with :data:`KEY_HALF_LIFE_MESSAGE`)."""
+    if (
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, numbers.Real)
+        or not math.isfinite(value)
+        or not MIN_KEY_HALF_LIFE <= value <= MAX_KEY_HALF_LIFE
+        or value % KEY_HALF_LIFE_STEP != 0
+    ):
+        raise ValueError(KEY_HALF_LIFE_MESSAGE)
+    return float(value)
+
+
+def _float_array(values: ArrayLike, what: str, ndim: int, columns: int | None = None) -> ArrayLike:
+    """``values`` as a float64 array of ``ndim`` dimensions (and ``columns`` columns, when given) of finite numbers that are not
+    negative; else a ``ValueError`` naming ``what``. The return is typed with the widest honest type because it serves several
+    kinds; in practice it is a float64 numpy array of the same shape, and each caller annotates it with its own alias.
+
+    Arrays:
+        ``values``: ``ArrayLike`` - any of the arrays of this module (its shape is checked here and by the caller).
+
+    Returns:
+        ``ArrayLike`` - the same numbers as a float64 array of the same shape.
+    """
+    try:
+        array = np.asarray(values, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError(f"The {what} must be numbers.") from None
+    if array.ndim != ndim or (array.size and (not np.isfinite(array).all() or array.min() < 0)):
+        raise ValueError(f"The {what} must be a {ndim}-D array of finite numbers that are not negative.")
+    if columns is not None and array.shape[1] != columns:
+        raise ValueError(f"The {what} must have {columns} columns.")
+    return array
+
+
+def _times(times: ArrayLike, what: str) -> StartTimes:
+    """Times in seconds as a float64 array ``(n,)``, finite, 0 or more and not decreasing; else a ``ValueError``.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(n,)`` - the start times (``StartTimes``) or the frame moments (``Moments``).
+
+    Returns:
+        ``StartTimes`` ``(n,)`` - the same times as float64 (for moments, the same kind of numbers).
+    """
+    array: StartTimes = _float_array(times, what, 1)
+    if (np.diff(array) < 0).any():
+        raise ValueError(f"The {what} must not decrease.")
+    return array
+
+
+def pitch_amounts(amounts: ArrayLike) -> PitchAmounts:
+    """The amount each start adds to each pitch name: the 84 notes' amounts summed over their octaves, a float64 array
+    ``(starts, 12)``. Analysis column ``c`` (0 = A1) is pitch ``(c + 9) % 12``, counted from C. The input is not changed.
+
+    Arrays:
+        ``amounts``: ``ArrayLike`` ``(starts, 84)`` - what each start adds to each note (``StartAmounts``), 0 or more.
+
+    Returns:
+        ``PitchAmounts`` ``(starts, 12)`` - what each start adds to each pitch name, C first.
+    """
+    adds: StartAmounts = _float_array(amounts, "amounts", 2, NOTES)
+    pitches = (np.arange(NOTES) + PITCH_OF_COLUMN_0) % KEYS
+    out = np.zeros((adds.shape[0], KEYS))
+    for pitch in range(KEYS):
+        out[:, pitch] = adds[:, pitches == pitch].sum(axis=1)
+    return out
+
+
+def _point_matrix() -> ArrayLike:
+    """The points a unit of each pitch gives each key: a float64 array ``(12, 12)``, row = pitch, column = key, entry
+    ``KEY_POINTS[(pitch - key) % 12]``.
+
+    Returns:
+        ``ArrayLike`` ``(12, 12)`` - the points matrix (rows are pitches C to B, columns keys C to B).
+    """
+    pitch = np.arange(KEYS)[:, None]
+    key = np.arange(KEYS)[None, :]
+    return np.asarray(KEY_POINTS, dtype=np.float64)[(pitch - key) % KEYS]
+
+
+def key_points(pitch: ArrayLike) -> KeyPoints:
+    """The points each start gives each key: a float64 array ``(starts, 12)``.
+
+    For each pitch, its amount times :data:`KEY_POINTS` of the interval from the key's tonic up to the pitch, summed over the 12
+    pitches. The input is not changed.
+
+    Arrays:
+        ``pitch``: ``ArrayLike`` ``(starts, 12)`` - what each start adds to each pitch name (``PitchAmounts``).
+
+    Returns:
+        ``KeyPoints`` ``(starts, 12)`` - the points of each key at each start, keys from C.
+    """
+    amounts: PitchAmounts = _float_array(pitch, "pitch amounts", 2, KEYS)
+    return amounts @ _point_matrix()
+
+
+def vote_keys(times: ArrayLike, pitch: ArrayLike, half_life: float) -> tuple[KeyVotes, LeadingKeys, QualityVotes]:
+    """The votes, the leader and the quality just after each start (research Decision 3).
+
+    At each start, in order: every total fades by ``2 ** (-(seconds since the start before) / half_life)``; the key totals grow
+    by the start's :func:`key_points`; the leader becomes the key with the most votes (the leader before when it is one of the
+    equal best, else the lowest from C; none, -1, while every total is 0); if the leader changed, both quality totals are set to
+    0; then the start's amounts at :data:`MAJOR_DEGREES` above the leader's tonic are added to major and those at
+    :data:`MINOR_DEGREES` to minor. The inputs are not changed.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts, not decreasing (``StartTimes``).
+        ``pitch``: ``ArrayLike`` ``(starts, 12)`` - what each start adds to each pitch name (``PitchAmounts``).
+
+    Returns:
+        ``KeyVotes`` ``(starts, 12)``, ``LeadingKeys`` ``(starts,)`` and ``QualityVotes`` ``(starts, 2)``: the state just after
+        each start.
+    """
+    life = check_key_half_life(half_life)
+    start_times = _times(times, "start times")
+    amounts: PitchAmounts = _float_array(pitch, "pitch amounts", 2, KEYS) if np.size(pitch) else np.zeros((start_times.shape[0], KEYS))
+    if amounts.shape[0] != start_times.shape[0]:
+        raise ValueError("There must be one row of pitch amounts for each start.")
+    points = key_points(amounts)
+    rate = math.log(2.0) / life
+    count = start_times.shape[0]
+    votes_after = np.zeros((count, KEYS))
+    leaders = np.full(count, NO_KEY, dtype=np.int64)
+    quality_after = np.zeros((count, 2))
+    votes = np.zeros(KEYS)
+    quality = np.zeros(2)
+    leader = NO_KEY
+    last = 0.0
+    major = np.asarray(MAJOR_DEGREES)
+    minor = np.asarray(MINOR_DEGREES)
+    for j in range(count):  # each leader depends on the one before (a tie keeps it, a change resets the quality), so this is a loop
+        fade = math.exp(-rate * (start_times[j] - last)) if j else 1.0
+        votes = votes * fade + points[j]
+        quality = quality * fade
+        last = float(start_times[j])
+        best = votes.max()
+        if best > 0:
+            equal = np.flatnonzero(votes == best)
+            chosen = leader if leader in equal else int(equal[0])
+            if chosen != leader:
+                quality = np.zeros(2)
+                leader = chosen
+            quality = quality + (amounts[j, (leader + major) % KEYS].sum(), amounts[j, (leader + minor) % KEYS].sum())
+        votes_after[j], leaders[j], quality_after[j] = votes, leader, quality
+    return votes_after, leaders, quality_after
+
+
+def _sample(times: ArrayLike, states: ArrayLike, moments: ArrayLike, half_life: float, columns: int) -> ArrayLike:
+    """The state after the last start at or before each moment, faded to the moment; 0 before the first start. The return is
+    typed with the widest honest type because it serves two kinds; in practice it is a float64 ``(frames, columns)`` array of
+    the same kind as ``states`` (``KeyVotes`` or ``QualityVotes``), and each caller annotates it.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts, not decreasing (``StartTimes``).
+        ``states``: ``ArrayLike`` ``(starts, columns)`` - the state just after each start (``KeyVotes`` or ``QualityVotes``).
+        ``moments``: ``ArrayLike`` ``(frames,)`` - the seconds of the middle of each frame, not decreasing (``Moments``).
+
+    Returns:
+        ``ArrayLike`` ``(frames, columns)`` - the faded state at each moment.
+    """
+    life = check_key_half_life(half_life)
+    start_times = _times(times, "start times")
+    at: Moments = _times(moments, "moments")
+    after = _float_array(states, "states", 2, columns) if np.size(states) else np.zeros((start_times.shape[0], columns))
+    if after.shape[0] != start_times.shape[0]:
+        raise ValueError("There must be one state for each start.")
+    last = np.searchsorted(start_times, at, side="right") - 1  # the last start at or before each moment, -1 for none
+    out = np.zeros((at.shape[0], columns))
+    seen = last >= 0
+    if seen.any():
+        rate = math.log(2.0) / life
+        out[seen] = after[last[seen]] * np.exp(-rate * (at[seen] - start_times[last[seen]]))[:, None]
+    return out
+
+
+def frame_votes(times: ArrayLike, votes: ArrayLike, moments: ArrayLike, half_life: float) -> KeyVotes:
+    """The key totals at each frame: those just after the last start at or before the frame, faded to its moment; 0 before the
+    first start. The inputs are not changed.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts (``StartTimes``).
+        ``votes``: ``ArrayLike`` ``(starts, 12)`` - the key totals just after each start (``KeyVotes``).
+        ``moments``: ``ArrayLike`` ``(frames,)`` - the middle of each frame in seconds (``Moments``).
+
+    Returns:
+        ``KeyVotes`` ``(frames, 12)`` - the key totals at each frame.
+    """
+    sampled: KeyVotes = _sample(times, votes, moments, half_life, KEYS)
+    return sampled
+
+
+def frame_quality(times: ArrayLike, quality: ArrayLike, moments: ArrayLike, half_life: float) -> QualityVotes:
+    """The major and minor totals at each frame, sampled as :func:`frame_votes`. The inputs are not changed.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts (``StartTimes``).
+        ``quality``: ``ArrayLike`` ``(starts, 2)`` - the major and minor totals just after each start (``QualityVotes``).
+        ``moments``: ``ArrayLike`` ``(frames,)`` - the middle of each frame in seconds (``Moments``).
+
+    Returns:
+        ``QualityVotes`` ``(frames, 2)`` - the major and minor totals at each frame.
+    """
+    sampled: QualityVotes = _sample(times, quality, moments, half_life, 2)
+    return sampled
+
+
+def frame_leaders(times: ArrayLike, leaders: ArrayLike, moments: ArrayLike) -> LeadingKeys:
+    """The leading key at each frame: that just after the last start at or before the frame, -1 before the first start.
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts (``StartTimes``).
+        ``leaders``: ``ArrayLike`` ``(starts,)`` - the leader just after each start (``LeadingKeys``).
+        ``moments``: ``ArrayLike`` ``(frames,)`` - the middle of each frame in seconds (``Moments``).
+
+    Returns:
+        ``LeadingKeys`` ``(frames,)`` - the leading key at each frame, -1 for none.
+    """
+    start_times = _times(times, "start times")
+    at: Moments = _times(moments, "moments")
+    chosen: LeadingKeys = np.asarray(leaders)
+    if chosen.shape != start_times.shape or (chosen.size and (chosen.dtype.kind not in "iu" or chosen.min() < NO_KEY or chosen.max() >= KEYS)):
+        raise ValueError("The leaders must be one key from -1 to 11 for each start.")
+    last = np.searchsorted(start_times, at, side="right") - 1
+    out = np.full(at.shape[0], NO_KEY, dtype=np.int64)
+    out[last >= 0] = chosen[last[last >= 0]]
+    return out
+
+
+def key_levels(votes: ArrayLike) -> KeyLevels:
+    """The place of each key bar in the colormap: ``votes / leading key's votes`` in each frame, 0 to 1; all 0 in a frame without
+    votes. The input is not changed.
+
+    Arrays:
+        ``votes``: ``ArrayLike`` ``(frames, 12)`` - the key totals at each frame (``KeyVotes``).
+
+    Returns:
+        ``KeyLevels`` ``(frames, 12)`` - 0 for the first color of the colormap, 1 for the last.
+    """
+    totals: KeyVotes = _float_array(votes, "key votes", 2, KEYS)
+    best = totals.max(axis=1, keepdims=True) if totals.shape[0] else np.zeros((0, 1))
+    return np.divide(totals, best, out=np.zeros_like(totals), where=best > 0)
+
+
+def quality_levels(quality: ArrayLike, votes: ArrayLike, leaders: ArrayLike) -> QualityLevels:
+    """The place of the major and the minor bar in the colormap: ``min(total / (QUALITY_SHARE x leading key's votes), 1)``, a
+    float64 array ``(frames, 2)`` from 0 to 1; 0 in a frame without a leader or without votes. The inputs are not changed.
+
+    Arrays:
+        ``quality``: ``ArrayLike`` ``(frames, 2)`` - the major and minor totals at each frame (``QualityVotes``).
+        ``votes``: ``ArrayLike`` ``(frames, 12)`` - the key totals at each frame (``KeyVotes``).
+        ``leaders``: ``ArrayLike`` ``(frames,)`` - the leading key at each frame, -1 for none (``LeadingKeys``).
+
+    Returns:
+        ``QualityLevels`` ``(frames, 2)`` - 0 for the first color of the colormap, 1 for the last; column 0 major, 1 minor.
+    """
+    totals: QualityVotes = _float_array(quality, "quality totals", 2, 2)
+    keys: KeyVotes = _float_array(votes, "key votes", 2, KEYS)
+    chosen: LeadingKeys = np.asarray(leaders)
+    frames = totals.shape[0]
+    if keys.shape[0] != frames or chosen.shape != (frames,) or (chosen.size and (chosen.dtype.kind not in "iu" or chosen.min() < NO_KEY or chosen.max() >= KEYS)):
+        raise ValueError("The quality totals, the key votes and the leaders must have one row for each frame.")
+    has = chosen >= 0
+    reference = np.zeros(frames)
+    reference[has] = QUALITY_SHARE * keys[np.flatnonzero(has), chosen[has]]
+    levels = np.divide(totals, reference[:, None], out=np.zeros_like(totals), where=reference[:, None] > 0)
+    return np.minimum(levels, 1.0)
+
+
+def key_area_data(times: ArrayLike, amounts: ArrayLike, moments: ArrayLike, half_life: float) -> KeyAreaData:
+    """The key area and its quality at every frame, from the starts and what each adds to each note (the module's order of
+    operations).
+
+    Arrays:
+        ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts, not decreasing (``StartTimes``).
+        ``amounts``: ``ArrayLike`` ``(starts, 84)`` - what each start adds to each note (``StartAmounts``).
+        ``moments``: ``ArrayLike`` ``(frames,)`` - the middle of each frame in seconds, not decreasing (``Moments``).
+
+    Returns:
+        A ``KeyAreaData`` with ``KeyVotes`` ``(frames, 12)``, ``LeadingKeys`` ``(frames,)``, ``QualityVotes`` ``(frames, 2)``,
+        ``KeyLevels`` ``(frames, 12)`` and ``QualityLevels`` ``(frames, 2)``.
+    """
+    life = check_key_half_life(half_life)
+    start_times = _times(times, "start times")
+    adds = _float_array(amounts, "amounts", 2, NOTES) if np.size(amounts) else np.zeros((start_times.shape[0], NOTES))
+    pitch = pitch_amounts(adds)
+    votes_after, leaders_after, quality_after = vote_keys(start_times, pitch, life)
+    votes = frame_votes(start_times, votes_after, moments, life)
+    quality = frame_quality(start_times, quality_after, moments, life)
+    leaders = frame_leaders(start_times, leaders_after, moments)
+    return KeyAreaData(votes, leaders, quality, key_levels(votes), quality_levels(quality, votes, leaders))

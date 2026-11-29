@@ -505,7 +505,7 @@ describe("the Spirograph help (feature 046)", () => {
   });
 });
 
-import { halfLifeHelp } from "./help";
+import { halfLifeHelp, keyHalfLifeHelp } from "./help";
 
 describe("the help of Energy graphs (feature 048)", () => {
   it("describes the keyboard of recent notes, the starts, the decay, the peak and the sections", () => {
@@ -516,9 +516,27 @@ describe("the help of Energy graphs (feature 048)", () => {
       "halves every Decay half-life seconds, each note on its own",
       "the level the strongest note reaches in one frame out of ten",
       "a soft passage is boosted and still visible but not as bright as a loud one",
-      "Only the Decay half-life and the colormap apply",
+      "Only the Decay half-life, the Key half-life and the colormap apply",
     ]) expect(imageTypeHelp).toContain(piece);
     expect(imageTypeHelp).not.toContain("softmax");
+  });
+
+  it("describes the two key areas (feature 049, revision 3)", () => {
+    for (const text of [
+      "two sets of 12 bars (C, Db, D, Eb, E, F, F#, G, Ab, A, Bb, B) show the suspected key area",
+      "Key: signature: every note that starts gives one vote to each of the 7 keys whose key signature holds it",
+      "an F votes for every key except G, D, A, E and B",
+      "Key: energy: in every moment the 5 loudest notes add their loudness to their note name",
+      "Both halve every Key half-life seconds",
+    ]) {
+      expect(imageTypeHelp).toContain(text);
+    }
+    expect(imageTypeHelp).not.toContain("major and minor) its quality");
+  });
+
+  it("explains the Key half-life setting", () => {
+    expect(keyHalfLifeHelp).toContain("A whole number of seconds from 1 to 60 (default 16)");
+    expect(keyHalfLifeHelp).toContain("Only used by Energy graphs");
   });
 
   it("explains the Decay half-life setting", () => {

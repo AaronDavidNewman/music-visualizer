@@ -24,6 +24,8 @@ import {
   DEFAULT_VOTE_LIMIT,
   DEFAULT_HALF_LIFE,
   HALF_LIFE_RANGE,
+  DEFAULT_KEY_HALF_LIFE,
+  KEY_HALF_LIFE_RANGE,
   DEFAULT_SPIROGRAPH_HISTORY,
   DEFAULT_SPIROGRAPH_NOTES,
   SPIROGRAPH_FADE_RANGE,
@@ -70,6 +72,7 @@ import {
   formatSpirographFade,
   formatVoteLimit,
   formatHalfLife,
+  formatKeyHalfLife,
   formatSpirographHistory,
   formatSpirographNotes,
   formatWaveCount,
@@ -91,6 +94,7 @@ import {
   validateSpirographFade,
   validateVoteLimit,
   validateHalfLife,
+  validateKeyHalfLife,
   validateSpirographHistory,
   validateSpirographNotes,
   validateWaveCount,
@@ -128,6 +132,7 @@ import {
   spirographFadeHelp,
   voteLimitHelp,
   halfLifeHelp,
+  keyHalfLifeHelp,
   spirographHistoryHelp,
   spirographNotesHelp,
   waveCountHelp,
@@ -171,6 +176,7 @@ const spirographHistory = ref<number>(DEFAULT_SPIROGRAPH_HISTORY);
 const spirographFade = ref<number>(DEFAULT_SPIROGRAPH_FADE);
 const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT); // the most votes of a tempo of Rhythm Circles (feature 047)
 const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
+const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE); // the half-life of the key votes of Energy graphs, in seconds (feature 049)
 const extraNotes = ref<number>(DEFAULT_EXTRA_NOTES); // the Extra notes k of the seven pictures that take the n loudest notes (feature 044)
 const exportObj = ref<boolean>(DEFAULT_EXPORT_OBJ); // the export of 3D files of Contour and Chromatic Wireframe (feature 045)
 const beatColoring = ref<boolean>(DEFAULT_BEAT_COLORING);
@@ -200,6 +206,7 @@ const spirographHistoryError = computed(() => validateSpirographHistory(spirogra
 const spirographFadeError = computed(() => validateSpirographFade(spirographFade.value));
 const voteLimitError = computed(() => validateVoteLimit(voteLimit.value));
 const halfLifeError = computed(() => validateHalfLife(halfLife.value));
+const keyHalfLifeError = computed(() => validateKeyHalfLife(keyHalfLife.value));
 // n, the number of notes of the chosen picture, limits k; the error only counts for the pictures that use the setting
 const heldCount = computed(() => heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value));
 const extraNotesError = computed(() => (usesHeldNotes(imageType.value) ? validateExtraNotes(extraNotes.value, heldCount.value) : null));
@@ -231,6 +238,7 @@ const canSubmit = computed(
     !spirographFadeError.value &&
     !voteLimitError.value &&
     !halfLifeError.value &&
+    !keyHalfLifeError.value &&
     !extraNotesError.value &&
     !peakDistanceError.value,
 );
@@ -277,6 +285,7 @@ const typeGroupProblem = computed(
     (inTypeGroup("spirograph-fade") && !!spirographFadeError.value) ||
     (inTypeGroup("vote-limit") && !!voteLimitError.value) ||
     (inTypeGroup("half-life") && !!halfLifeError.value) ||
+    (inTypeGroup("key-half-life") && !!keyHalfLifeError.value) ||
     (inTypeGroup("wave-count") && !!waveCountError.value),
 );
 const noteLayoutProblem = computed(() => !!noteLayoutError.value);
@@ -313,6 +322,7 @@ function onSubmit() {
     spirographFade: spirographFade.value,
     voteLimit: voteLimit.value,
     halfLife: halfLife.value,
+    keyHalfLife: keyHalfLife.value,
     extraNotes: extraNotes.value,
     exportObj: usesObjExport(imageType.value) && exportObj.value, // a stale check is never sent as true for a picture without the export
     beatColoring: beatColoring.value,
@@ -612,6 +622,24 @@ function onSubmit() {
           :disabled="busy"
         />
         <small v-if="halfLifeError" class="error">{{ halfLifeError }}</small>
+      </div>
+
+      <div v-if="inTypeGroup('key-half-life')" class="field">
+        <div class="field-head">
+          <label for="key-half-life">Key half-life</label>
+          <InfoPopover label="key half-life" :text="keyHalfLifeHelp" />
+          <output class="slider-value" for="key-half-life">{{ formatKeyHalfLife(keyHalfLife) }}</output>
+        </div>
+        <input
+          id="key-half-life"
+          v-model.number="keyHalfLife"
+          type="range"
+          :min="KEY_HALF_LIFE_RANGE.min"
+          :max="KEY_HALF_LIFE_RANGE.max"
+          :step="KEY_HALF_LIFE_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="keyHalfLifeError" class="error">{{ keyHalfLifeError }}</small>
       </div>
 
       <div v-if="inTypeGroup('decay-rate')" class="field">

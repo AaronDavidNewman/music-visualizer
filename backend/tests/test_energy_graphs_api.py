@@ -114,6 +114,61 @@ def test_a_shorter_half_life_fades_the_notes_sooner(client):
     assert not all(np.array_equal(a, b) for a, b in zip(quick, slow))
 
 
+# --- the Key half-life (feature 049) --------------------------------------------------------------------------------------------
+
+KEY_HALF_LIFE_MESSAGE = "The key half-life must be a whole number of seconds from 1 to 60."
+
+
+def test_the_default_key_half_life_is_echoed_for_every_type(client):
+    for image_type in ("energy-graphs", "contour", "rhythm-circles"):
+        r = post(client, tiny(), image_type=image_type)
+        assert r.status_code == 200, r.text
+        assert r.json()["key_half_life"] == 16.0
+
+
+@pytest.mark.parametrize("value, echoed", [("1", 1.0), ("16", 16.0), ("60", 60.0), ("30.0", 30.0)])
+def test_a_key_half_life_in_its_range_is_accepted_and_echoed(client, value, echoed):
+    r = energy(client, tiny(), key_half_life=value)
+    assert r.status_code == 200, r.text
+    assert r.json()["key_half_life"] == echoed
+
+
+@pytest.mark.parametrize("value", ["0", "61", "2.5", "abc", "", "nan", "-1"])
+def test_any_other_key_half_life_is_refused_before_the_file_is_read_for_every_type(client, value):
+    for image_type in ("energy-graphs", "contour"):
+        r = post(client, b"not a wav file", image_type=image_type, key_half_life=value)
+        assert r.status_code == 400 and r.json()["detail"] == KEY_HALF_LIFE_MESSAGE
+    assert leftovers() == []
+
+
+def a_then_e(seconds=10.0, change=6.0):
+    """A5 (880 Hz) struck every half second until ``change`` seconds, then E5 (659.26 Hz) until the end: a change of key area."""
+    x = np.zeros(int(SR * seconds))
+    for at in np.arange(0.25, seconds - 0.5, 0.5):
+        frequency = 880.0 if at < change else 659.26
+        i, m = int(round(at * SR)), int(0.45 * SR)
+        t = np.arange(m) / SR
+        x[i : i + m] += 0.3 * np.sin(2 * np.pi * frequency * t) * np.exp(-t * 6)
+    return wav_bytes(x)
+
+
+def test_a_shorter_key_half_life_follows_a_change_of_key_sooner(client):
+    data = a_then_e()
+    quick_job = energy(client, data, key_half_life="1").json()
+    quick = frames(client, quick_job)
+    slow = frames(client, energy(client, data, key_half_life="60").json())
+    last = lookup_table(quick_job["colormap"])[-1].tolist()
+    key_color = lambda image, key: image[LAYOUT.key_top_center(key)[1], LAYOUT.key_top_center(key)[0]].tolist()
+    a, e = 9, 4
+    at = 78  # 7.85 s: 1.6 s after E took over
+    assert key_color(quick[50], a) == last and key_color(slow[50], a) == last  # A leads before the change, either way
+    assert key_color(quick[at], e) == last  # a one-second half-life has already moved to E
+    assert key_color(slow[at], a) == last  # sixty seconds still hold A
+    for image in quick[:2]:  # before the first note (0.05 and 0.15 s; it starts at 0.25 s): every box of the strip in the first color
+        first = lookup_table(quick_job["colormap"])[0].tolist()
+        assert all(key_color(image, key) == first for key in range(12))
+
+
 # --- real notes -------------------------------------------------------------------------------------------------------------------
 
 

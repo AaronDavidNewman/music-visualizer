@@ -10,6 +10,7 @@ import pytest
 from app.services import chromatic_decay as cd
 from app.services import decay, decay_exp
 from app.services import polar_chords as pc
+from app.services.key_area import KeyAreaData
 from app.services.recent_notes import RecentNoteData
 from app.services.frame_rendering import write_frames
 from app.services.image_types import IMAGE_TYPES
@@ -168,7 +169,8 @@ def draw(tmp_path, name, image_type, values, **kwargs):
     extra = {}
     if image_type == "energy-graphs":
         levels = np.linspace(0.0, 1.0, frames * 84).reshape(frames, 84)
-        extra["energy"] = RecentNoteData(levels.copy(), np.ones(frames), levels)
+        key = KeyAreaData(np.zeros((frames, 12)), np.zeros((frames, 12)), np.zeros((frames, 12)), np.zeros((frames, 12)))
+        extra["energy"] = RecentNoteData(levels.copy(), np.ones(frames), levels, key)
     if image_type == "rhythm-circles":
         extra["rhythm"] = RhythmData(np.cumsum(np.full((frames, 6), 0.02), axis=0))
     if image_type == "polychord":

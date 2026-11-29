@@ -75,6 +75,34 @@ def test_picks_merged_into_one_start_add_up_and_a_start_with_no_rise_adds_nothin
     assert got[1].sum() == 0.0  # window 4 has no rise
 
 
+def test_a_note_weaker_than_a_neighbour_does_not_take_part():
+    """The neighbour rule: C#4 (column 28) leaking from C4 (column 27) rises as much but is weaker, so only C4 takes part."""
+    values = strengths()
+    values[2, [27, 28]] = [1000.0, 990.0]
+    rises = np.zeros((5, 84))
+    rises[2, [27, 28]] = [8.0, 9.0]  # the leak may even rise more
+    got = rn.start_amounts(values, rises, np.array([2]), np.array([0]), 1)
+    assert got[0, 27] == 1.0 and got[0, 28] == 0.0
+
+
+def test_neighbour_peaks_keep_notes_not_weaker_than_either_neighbour():
+    values = np.zeros((1, NOTE_COUNT))
+    values[0, [0, 1, 10, 11, 12, 20, 21, 83, 84]] = [5.0, 4.0, 3.0, 3.0, 1.0, 2.0, 6.0, 7.0, 9.0]
+    peaks = rn.neighbour_peaks(values)
+    assert peaks.shape == (1, 84) and peaks.dtype == bool
+    assert peaks[0, 0] and not peaks[0, 1]  # the lowest note has no neighbour below
+    assert peaks[0, 10] and peaks[0, 11] and not peaks[0, 12]  # equal strengths are both peaks
+    assert not peaks[0, 20] and peaks[0, 21]
+    assert not peaks[0, 83]  # the 85th note (column 84, not drawn) is stronger
+    assert rn.neighbour_peaks(values[:, :84])[0, 83]  # with only 84 notes the top has no neighbour above
+    assert rn.neighbour_peaks(np.zeros((2, NOTE_COUNT))).all()
+
+
+def test_neighbour_peaks_refuse_fewer_than_84_notes():
+    with pytest.raises(ValueError):
+        rn.neighbour_peaks(np.zeros((2, 83)))
+
+
 def test_no_start_gives_no_rows():
     assert rn.start_amounts(strengths(), np.zeros((5, 84)), np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64), 0).shape == (0, 84)
 
@@ -311,7 +339,9 @@ def analysed(x):
 
 def test_a_soft_passage_is_boosted_but_stays_dimmer_than_the_loud_one():
     loud = notes_every_half_second(10.0, 12000.0)
-    soft = notes_every_half_second(10.0, 3000.0)  # a quarter of the amplitude: 12 dB less
+    # an eighth of the amplitude: 18 dB less (at 12 dB less the section boundary fell 2 s early, inside the loud notes, and the
+    # boost was within 3%, so the neighbour rule of the starts tipped it)
+    soft = notes_every_half_second(10.0, 1500.0)
     windows, channel = analysed(np.concatenate([loud, soft]))
     data = rn.recent_note_data(windows, channel, channel, RATE, 10.0, 200, 2.5)
     assert data.values.shape == (200, 84) and data.reference.shape == (200,) and data.levels.shape == (200, 84)
@@ -345,3 +375,39 @@ def test_recent_note_data_refuses_a_bad_half_life_or_frame_rate():
     for life, rate in ((0.3, 10.0), (2.5, 0.0), (2.5, float("nan"))):
         with pytest.raises(ValueError):
             rn.recent_note_data(windows, channel, channel, RATE, rate, 10, life)
+
+
+# --- feature 049: the key area travels with the keyboard ------------------------------------------------------------------------
+
+
+def test_the_keyboard_is_the_same_whatever_the_key_half_life_and_the_key_data_has_every_frame():
+    windows, channel = analysed(notes_every_half_second(6.0, 10000.0))
+    runs = [rn.recent_note_data(windows, channel, channel, RATE, 10.0, 60, 2.5, life) for life in (1, 16, 60)]
+    for other in runs[1:]:
+        assert np.array_equal(other.values, runs[0].values) and np.array_equal(other.reference, runs[0].reference)
+        assert np.array_equal(other.levels, runs[0].levels)
+    default = rn.recent_note_data(windows, channel, channel, RATE, 10.0, 60, 2.5)
+    assert np.array_equal(default.key.signature_votes, runs[1].key.signature_votes)  # the default key half-life is 16 s
+    assert np.array_equal(default.key.energy_votes, runs[1].key.energy_votes)
+    for data in runs:
+        assert data.key.frame_count == 60 and data.key.signature_levels.shape == (60, 12) and data.key.energy_levels.shape == (60, 12)
+        assert (data.key.signature_votes[-30:].max(axis=1) > 0).all() and (data.key.energy_votes[-30:].max(axis=1) > 0).all()  # notes were played
+    assert not np.array_equal(runs[0].key.signature_votes, runs[2].key.signature_votes)  # the key half-life does change both rows
+    assert not np.array_equal(runs[0].key.energy_votes, runs[2].key.energy_votes)
+
+
+def test_the_notes_that_vote_for_the_keys_are_those_of_the_keyboard_and_the_energy_is_that_of_the_windows():
+    windows, channel = analysed(notes_every_half_second(4.0, 10000.0, notes=(880.0,)))  # A5, again and again
+    data = rn.recent_note_data(windows, channel, channel, RATE, 10.0, 40, 2.5)
+    a = 9  # the pitch A, counted from C
+    holding_a = [key for key in range(12) if (a - key) % 12 in (0, 2, 4, 5, 7, 9, 11)]  # the seven signatures with an A
+    late = data.key.signature_levels[5:]
+    assert (late[:, holding_a] == 1.0).all() and (np.delete(late, holding_a, axis=1) == 0.0).all()  # one vote to each of them
+    assert (data.key.energy_levels[5:].argmax(axis=1) == a).all()  # only A was played: A has the most energy
+
+
+def test_recent_note_data_refuses_a_bad_key_half_life():
+    windows, channel = analysed(np.zeros(RATE))
+    for life in (0, 61, 2.5):
+        with pytest.raises(ValueError, match="key half-life"):
+            rn.recent_note_data(windows, channel, channel, RATE, 10.0, 10, 2.5, life)

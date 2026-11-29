@@ -6,6 +6,8 @@ The Energy graphs show only what happened lately. Each of the 84 notes keeps a *
   analysis windows without the notes of trills, placed on the waveform). A note **takes part** in a start when its own rise in
   the start's window (``note_onsets.note_rises``) is above 0 and at least half (:data:`FOLLOW_SHARE`) of the largest rise of any
   note in that window: about 2 or 3 notes for a piano note (the note and its strongest partial), 5 to 7 for a band's chord.
+  It must also be at least as strong in that window as both notes a semitone away (the **neighbour rule**,
+  :func:`neighbour_peaks`): a played note leaks into its neighbours, which used to light a C#4 beside every C4.
 * **What a start adds.** A note that takes part adds its **quasi-decibel** value in that window (``energy_graphs.quasi_db``:
   ``log10(strength) / log10(loudest strength of the file)``, 0 to 1), the user's "quasi-amplitude" (:func:`start_amounts`).
 * **The decay.** Between starts each value halves every **half-life** seconds (the Decay half-life setting, 0.25 to 10 s,
@@ -23,22 +25,28 @@ The Energy graphs show only what happened lately. Each of the 84 notes keeps a *
   ``min(value / reference, 1)`` (:func:`color_levels`).
 
 All the defaults were measured on the nine sample files (``specs/048-recent-notes-histogram/research.md``). The values of every
-frame are kept (``RecentNoteData.values``) for a later key or mode finder.
+frame are kept (``RecentNoteData.values``). Since feature 049 the same starts and amounts, and the strengths of the windows,
+also vote for the two **key areas** (``key_area.key_area_data``, with its own Key half-life: revision 3's signature and energy
+rows), kept in ``RecentNoteData.key``; the keyboard's numbers do not depend on them.
 
 Order of operations:
     1. Check the half-life - ``check_half_life()`` (called by ``recent_note_data()``).
     2. Find the starts and the trills - ``note_onsets.start_moments()`` - ``StartTimes`` ``(starts,)``, ``StartWindows``
        ``(picked,)``, ``StartOwners`` ``(picked,)``, ``TrillSpans`` ``(spans, 3)``; then the rise of each note -
        ``note_onsets.note_rises()`` - ``NoteRises`` ``(windows, 84)``, from ``NoteStrengths`` ``(windows, 88)``.
-    3. What each start adds to each note - ``start_amounts()`` (with ``energy_graphs.quasi_db()``: ``QuasiDecibels``
-       ``(windows, 84)``) - ``StartAmounts`` ``(starts, 84)``.
+    3. What each start adds to each note - ``start_amounts()`` (with ``neighbour_peaks()``: ``NeighbourPeaks``
+       ``(picked, 84)``, and ``energy_graphs.quasi_db()``: ``QuasiDecibels`` ``(windows, 84)``) - ``StartAmounts``
+       ``(starts, 84)``.
     4. The recent value of each note at the middle of each frame - ``note_values()`` - ``RecentValues`` ``(frames, 84)``.
     5. The harmonic energy of each window - ``window_energy()`` - ``WindowEnergy`` ``(windows,)``; the section boundaries -
        ``section_bounds()`` - ``SectionBounds`` ``(bounds,)``; the section of each frame - ``frame_sections()`` -
        ``SectionIndex`` ``(frames,)``.
     6. The reference of each frame - ``peak_reference()`` - ``PeakReference`` ``(frames,)``.
-    7. The place of each bar in the colormap - ``color_levels()`` - ``ColorLevels`` ``(frames, 84)``, all in a
-       ``RecentNoteData`` (``recent_note_data()``, which the job calls once for an Energy graphs job).
+    7. The place of each bar in the colormap - ``color_levels()`` - ``ColorLevels`` ``(frames, 84)``.
+    8. The two key areas from the same starts and amounts and from the windows - ``key_area.key_area_data()`` - a
+       ``KeyAreaData`` (``KeyVotes`` ``(frames, 12)`` and ``KeyLevels`` ``(frames, 12)`` for the signature row and for the
+       energy row); everything in a ``RecentNoteData`` (``recent_note_data()``, which the job calls once for an Energy graphs
+       job).
 """
 
 import math
@@ -51,6 +59,7 @@ from .array_types import (
     ArrayLike,
     ColorLevels,
     Moments,
+    NeighbourPeaks,
     NoteRises,
     NoteStrengths,
     PeakReference,
@@ -65,6 +74,7 @@ from .array_types import (
 )
 from .buffer_interval import BUFFER_INTERVAL_MS
 from .energy_graphs import quasi_db
+from .key_area import DEFAULT_KEY_HALF_LIFE, KeyAreaData, check_key_half_life, key_area_data
 from .note_onsets import note_rises, start_moments
 
 NOTES = 84  # the notes that have a bar
@@ -96,11 +106,14 @@ class RecentNoteData:
             work on the key or the mode).
         ``reference``: ``PeakReference`` ``(frames,)`` - the value drawn in the last color of the colormap in each frame.
         ``levels``: ``ColorLevels`` ``(frames, 84)`` - the place of each bar in the colormap, 0 to 1.
+        ``key``: ``KeyAreaData`` - the two key areas at each frame (feature 049, revision 3): ``KeyVotes`` ``(frames, 12)``
+            and ``KeyLevels`` ``(frames, 12)`` for the signature row and for the energy row.
     """
 
     values: RecentValues
     reference: PeakReference
     levels: ColorLevels
+    key: KeyAreaData
 
     @property
     def frame_count(self) -> int:
@@ -142,11 +155,39 @@ def _float_array(values: ArrayLike, what: str, ndim: int) -> ArrayLike:
     return array
 
 
+def neighbour_peaks(values: ArrayLike) -> NeighbourPeaks:
+    """Which of the 84 notes are at least as strong as both notes a semitone away, in each window: a bool array ``(windows, 84)``.
+
+    A note leaks into the bins next to it, so a played note also gives its neighbours some strength; only a note at least as
+    strong as both neighbours can be a played note (the neighbour rule). The lowest note has no neighbour below; the note above
+    the 84th is the 85th of the 88 (none when only 84 are given). Equal strengths count as peaks, so silence (all 0) is all
+    ``True`` (the rise rule removes it).
+
+    Arrays:
+        ``values``: ``ArrayLike`` ``(windows, 88)`` - the strength of each note in some 60 ms windows (``NoteStrengths``; 84
+            columns or more).
+
+    Returns:
+        ``NeighbourPeaks`` ``(windows, 84)`` - ``True`` where a note is not weaker than either neighbour.
+    """
+    strengths: NoteStrengths = _float_array(values, "note strengths", 2)
+    if strengths.shape[1] < NOTES:
+        raise ValueError(f"The note strengths must be a (windows, {NOTES} or more) array.")
+    own = strengths[:, :NOTES]
+    peaks = np.ones(own.shape, dtype=bool)
+    peaks[:, 1:] &= own[:, 1:] >= own[:, :-1]
+    peaks[:, :-1] &= own[:, :-1] >= own[:, 1:]
+    if strengths.shape[1] > NOTES:
+        peaks[:, -1] &= own[:, -1] >= strengths[:, NOTES]
+    return peaks
+
+
 def start_amounts(values: ArrayLike, rises: ArrayLike, windows: ArrayLike, owners: ArrayLike, starts: int) -> StartAmounts:
     """What each start adds to each note: a float64 array ``(starts, 84)``.
 
     For each pick ``k`` (window ``windows[k]``, which became start ``owners[k]``) a note takes part when its rise in that window
-    is above 0 and at least :data:`FOLLOW_SHARE` of the largest rise of the window; it adds its quasi-decibel value in that window
+    is above 0 and at least :data:`FOLLOW_SHARE` of the largest rise of the window, and its strength in that window is at least
+    that of both notes a semitone away (:func:`neighbour_peaks`); it adds its quasi-decibel value in that window
     (``quasi_db`` with the loudest of the 84 notes of the whole file as the peak). Picks that became the same start add up. The
     inputs are not changed.
 
@@ -177,7 +218,7 @@ def start_amounts(values: ArrayLike, rises: ArrayLike, windows: ArrayLike, owner
     quasi = quasi_db(strengths)[picks]
     at = rise[picks]
     largest = at.max(axis=1, keepdims=True)
-    taking = (at > 0) & (at >= FOLLOW_SHARE * largest)
+    taking = (at > 0) & (at >= FOLLOW_SHARE * largest) & neighbour_peaks(strengths[picks])
     np.add.at(amounts, became, np.where(taking, quasi, 0.0))
     return amounts
 
@@ -360,11 +401,20 @@ def color_levels(recent: ArrayLike, reference: ArrayLike) -> ColorLevels:
 
 
 def recent_note_data(
-    values: ArrayLike, left: ArrayLike, right: ArrayLike, sample_rate: float, frame_rate: float, frames: int, half_life: float
+    values: ArrayLike,
+    left: ArrayLike,
+    right: ArrayLike,
+    sample_rate: float,
+    frame_rate: float,
+    frames: int,
+    half_life: float,
+    key_half_life: float = DEFAULT_KEY_HALF_LIFE,
 ) -> RecentNoteData:
     """Everything the Energy graphs draw, for ``frames`` frames of ``frame_rate`` a second, from the analysis of a file.
 
-    The middle of frame ``f`` is at ``(f + 0.5) / frame_rate`` seconds. The steps are those of the module's order of operations.
+    The middle of frame ``f`` is at ``(f + 0.5) / frame_rate`` seconds. The steps are those of the module's order of operations;
+    ``key_half_life`` is the Key half-life of the key votes (feature 049) and changes nothing of ``values``, ``reference`` and
+    ``levels``.
 
     Arrays:
         ``values``: ``ArrayLike`` ``(windows, 88)`` - the strength of each note in each 60 ms window after the noise floor
@@ -372,10 +422,11 @@ def recent_note_data(
         ``left``, ``right``: ``ArrayLike`` ``(samples,)`` - the two channels of the file as read (``RawSamples``).
 
     Returns:
-        A ``RecentNoteData`` with ``RecentValues`` ``(frames, 84)``, ``PeakReference`` ``(frames,)`` and ``ColorLevels``
-        ``(frames, 84)``.
+        A ``RecentNoteData`` with ``RecentValues`` ``(frames, 84)``, ``PeakReference`` ``(frames,)``, ``ColorLevels``
+        ``(frames, 84)`` and the ``KeyAreaData`` of the key area.
     """
     life = check_half_life(half_life)
+    key_life = check_key_half_life(key_half_life)
     if isinstance(frame_rate, (bool, np.bool_)) or not isinstance(frame_rate, numbers.Real) or not math.isfinite(frame_rate) or frame_rate <= 0:
         raise ValueError("The frame rate must be a positive number.")
     count = int(frames)
@@ -387,4 +438,4 @@ def recent_note_data(
     recent = note_values(times, amounts, moments, life)
     sections = frame_sections(section_bounds(window_energy(values)), moments)
     reference = peak_reference(recent, sections, frame_rate)
-    return RecentNoteData(recent, reference, color_levels(recent, reference))
+    return RecentNoteData(recent, reference, color_levels(recent, reference), key_area_data(times, amounts, values, moments, key_life))
