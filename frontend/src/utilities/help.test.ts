@@ -544,3 +544,23 @@ describe("the help of Energy graphs (feature 048)", () => {
     expect(halfLifeHelp).toContain("Only used by Energy graphs");
   });
 });
+
+// ---- feature 050: the background color -------------------------------------------------------------------------------------
+import { backgroundHelp } from "./help";
+
+describe("the Background help (feature 050)", () => {
+  it("names each picture's own background, the hex form, the fixed labels of Energy graphs and Contour", () => {
+    for (const text of [
+      "Default background keeps each picture's own",
+      "the middle color of the colormap for Decay, Decay Exp, Chromatic Decay, Polar Chords and Rhythm Circles",
+      "black for Chromatic Wireframe, Polychord and Spirograph",
+      "dark grey for Energy graphs",
+      "# and six hex digits (such as #1a2b3c)",
+      "Only the background changes",
+      "Energy graphs' title and labels stay light grey",
+      "Contour has no background",
+    ]) {
+      expect(backgroundHelp).toContain(text);
+    }
+  });
+});

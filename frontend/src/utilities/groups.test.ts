@@ -6,19 +6,20 @@ const TYPES = IMAGE_TYPES.map((t) => t.value);
 
 // What each image type must show, written out here independently of the module under test (spec FR-003 to FR-009).
 const COMMON_TOP = ["window-size", "frame-rate", "colormap", "image-type"];
+const BACKGROUND = ["background"]; // feature 050: the last group of every picture but Contour
 const BEAT = ["beat-coloring", "peak-distance"];
 const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046; not Rhythm Circles since the fourth round of feature 047)
 const EXPECTED: Record<string, string[]> = {
   contour: [...COMMON_TOP, "threshold", "notes", "wave-count", "export-obj", ...BEAT, "resolution", "interpolate", "gaussian"],
-  decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance"],
-  "decay-exp": [...COMMON_TOP, "decay-rate", "extra-notes", "note-layout", "peak-distance"],
-  "polar-chords": [...COMMON_TOP, "polar-notes", "extra-notes", "note-layout", "peak-distance"],
-  "energy-graphs": [...COMMON_TOP, "half-life", "key-half-life"], // feature 048: the Decay half-life; feature 049: the Key half-life; the data is not smoothed
-  "chromatic-decay": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "peak-distance"],
-  "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance"], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
-  "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance"], // the controls of Chromatic Decay (feature 039)
-  polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance"], // feature 042
-  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "extra-notes", "peak-distance"], // feature 046: the beat sets the turns and the big circle
+  decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance", ...BACKGROUND],
+  "decay-exp": [...COMMON_TOP, "decay-rate", "extra-notes", "note-layout", "peak-distance", ...BACKGROUND],
+  "polar-chords": [...COMMON_TOP, "polar-notes", "extra-notes", "note-layout", "peak-distance", ...BACKGROUND],
+  "energy-graphs": [...COMMON_TOP, "half-life", "key-half-life", ...BACKGROUND], // feature 048: the Decay half-life; feature 049: the Key half-life; the data is not smoothed
+  "chromatic-decay": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "peak-distance", ...BACKGROUND],
+  "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance", ...BACKGROUND], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
+  "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance", ...BACKGROUND], // the controls of Chromatic Decay (feature 039)
+  polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...BACKGROUND], // feature 042
+  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "extra-notes", "peak-distance", ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
 };
 
 describe("the groups", () => {
@@ -43,6 +44,7 @@ describe("the groups", () => {
       ["local-peaks", "Local peaks", ["beat-coloring", "peak-distance"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
       ["image-smoothing", "Image smoothing", ["resolution", "interpolate", "gaussian"]],
+      ["background", "Background", ["background"]],
     ]);
   });
 
@@ -65,6 +67,7 @@ describe("the groups shown for each image type", () => {
     if (type === "contour") want.push("local-peaks");
     if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "spirograph") want.push("concentric-peaks");
     if (type === "contour") want.push("image-smoothing");
+    if (type !== "contour") want.push("background"); // feature 050: last, for every picture but Contour
     expect(groupsFor(type)).toEqual(want);
   });
 
@@ -209,7 +212,7 @@ describe("the Local peaks group without the checkbox (feature 025)", () => {
   });
 
   it("is shown for Decay, Decay Exp and Polar Chords after the Note layout group and before Data smoothing, with no group of its own", () => {
-    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks"]);
+    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks", "background"]);
     for (const type of ["contour", "nonsense"]) expect(groupsFor(type), type).not.toContain("concentric-peaks");
     expect(groupsFor("decay")).not.toContain("local-peaks");
   });
@@ -260,7 +263,7 @@ describe("the Decay group (feature 027)", () => {
   });
 
   it("is shown for Decay only, between Image type and Note layout, with Local peaks without the checkbox", () => {
-    expect(groupsFor("decay")).toEqual(["analysis", "colormap", "image-type", "decay", "held-notes", "note-layout", "concentric-peaks"]);
+    expect(groupsFor("decay")).toEqual(["analysis", "colormap", "image-type", "decay", "held-notes", "note-layout", "concentric-peaks", "background"]);
     for (const type of ["contour", "decay-exp", "nonsense"]) expect(groupsFor(type), type).not.toContain("decay");
   });
 
@@ -299,7 +302,7 @@ describe("the Decay Exp group (feature 030)", () => {
   });
 
   it("is shown for Decay Exp only, between Image type and Note layout, with Local peaks without the checkbox", () => {
-    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks"]);
+    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks", "background"]);
     for (const type of TYPES.filter((t) => t !== "decay-exp")) expect(groupsFor(type), type).not.toContain("decay-exp");
   });
 
@@ -323,7 +326,7 @@ describe("the Polar chords group (feature 032)", () => {
   });
 
   it("is shown for Polar Chords only, between Image type and Note layout, without the image smoothing", () => {
-    expect(groupsFor("polar-chords")).toEqual(["analysis", "colormap", "image-type", "polar-chords", "held-notes", "note-layout", "concentric-peaks"]);
+    expect(groupsFor("polar-chords")).toEqual(["analysis", "colormap", "image-type", "polar-chords", "held-notes", "note-layout", "concentric-peaks", "background"]);
     for (const type of TYPES.filter((t) => t !== "polar-chords")) expect(groupsFor(type), type).not.toContain("polar-chords");
   });
 
@@ -341,13 +344,13 @@ describe("the Polar chords group (feature 032)", () => {
   });
 
   it("leaves the groups of the other eight types as they were", () => {
-    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks"]);
+    expect(groupsFor("decay-exp")).toEqual(["analysis", "colormap", "image-type", "decay-exp", "held-notes", "note-layout", "concentric-peaks", "background"]);
   });
 });
 
 describe("the groups of Energy graphs (features 034 and 048)", () => {
   it("are the top group, Colormap, Image type and its own group with the Decay half-life: no layout, peaks or smoothing", () => {
-    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs"]);
+    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs", "background"]);
     expect(groupOf("half-life", "energy-graphs")).toBe("energy-graphs");
   });
 
@@ -368,7 +371,7 @@ describe("the groups of Energy graphs (features 034 and 048)", () => {
 
 describe("the groups of Chromatic Decay (feature 035)", () => {
   it("are Analysis, Colormap, Image type, Chromatic Decay (its decay rate), and Local peaks (no checkbox), in this order", () => {
-    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks"]);
+    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks", "background"]);
   });
 
   it("has a group of its own with two controls, the threshold and the decay rate (feature 037), in a row of two", () => {
@@ -401,7 +404,7 @@ describe("the groups of Chromatic Decay (feature 035)", () => {
 
 describe("the groups of Rhythm Circles (features 038 and 047)", () => {
   it("are Analysis, Colormap, Image type, Rhythm Circles (the Vote limit) and Local peaks (no checkbox), in this order: no layout, no smoothing, no Held notes", () => {
-    expect(groupsFor("rhythm-circles")).toEqual(["analysis", "colormap", "image-type", "rhythm-circles", "concentric-peaks"]);
+    expect(groupsFor("rhythm-circles")).toEqual(["analysis", "colormap", "image-type", "rhythm-circles", "concentric-peaks", "background"]);
   });
 
   it("has the title Rhythm Circles and the one control Vote limit", () => {
@@ -424,14 +427,14 @@ describe("the groups of Rhythm Circles (features 038 and 047)", () => {
       expect(groupsFor(type), type).not.toContain("rhythm-circles");
       expect(groupOf("vote-limit", type), type).toBeUndefined();
     }
-    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs"]);
-    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks"]);
+    expect(groupsFor("energy-graphs")).toEqual(["analysis", "colormap", "image-type", "energy-graphs", "background"]);
+    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks", "background"]);
   });
 });
 
 describe("the groups of Chromatic Wireframe (feature 039)", () => {
   it("are those of Chromatic Decay, with a group of its own: Analysis, Colormap, Image type, Chromatic Wireframe, Local peaks (no checkbox)", () => {
-    expect(groupsFor("chromatic-wireframe")).toEqual(["analysis", "colormap", "image-type", "chromatic-wireframe", "held-notes", "obj-export", "concentric-peaks"]);
+    expect(groupsFor("chromatic-wireframe")).toEqual(["analysis", "colormap", "image-type", "chromatic-wireframe", "held-notes", "obj-export", "concentric-peaks", "background"]);
     expect(groupsFor("chromatic-wireframe").filter((id) => id !== "obj-export").map((id) => (id === "chromatic-wireframe" ? "chromatic-decay" : id))).toEqual(groupsFor("chromatic-decay"));
   });
 
@@ -452,14 +455,14 @@ describe("the groups of Chromatic Wireframe (feature 039)", () => {
 
   it("adds no group and no control to any other type", () => {
     for (const type of TYPES.filter((t) => t !== "chromatic-wireframe")) expect(groupsFor(type), type).not.toContain("chromatic-wireframe");
-    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks"]);
-    expect(groupsFor("rhythm-circles")).toEqual(["analysis", "colormap", "image-type", "rhythm-circles", "concentric-peaks"]);
+    expect(groupsFor("chromatic-decay")).toEqual(["analysis", "colormap", "image-type", "chromatic-decay", "held-notes", "concentric-peaks", "background"]);
+    expect(groupsFor("rhythm-circles")).toEqual(["analysis", "colormap", "image-type", "rhythm-circles", "concentric-peaks", "background"]);
   });
 });
 
 describe("the groups of Polychord (feature 042)", () => {
   it("are Analysis, Colormap, Image type, Polychord, and Local peaks (no checkbox), in this order", () => {
-    expect(groupsFor("polychord")).toEqual(["analysis", "colormap", "image-type", "polychord", "held-notes", "concentric-peaks"]);
+    expect(groupsFor("polychord")).toEqual(["analysis", "colormap", "image-type", "polychord", "held-notes", "concentric-peaks", "background"]);
   });
 
   it("has the title Polychord and the four controls, in two rows of two", () => {
@@ -546,7 +549,7 @@ describe("the 3D export group (feature 045)", () => {
 
 describe("the groups of Spirograph (feature 046)", () => {
   it("are Analysis, Colormap, Image type, Spirograph, Held notes and Local peaks (Minimum distance only), in this order", () => {
-    expect(groupsFor("spirograph")).toEqual(["analysis", "colormap", "image-type", "spirograph", "held-notes", "concentric-peaks"]);
+    expect(groupsFor("spirograph")).toEqual(["analysis", "colormap", "image-type", "spirograph", "held-notes", "concentric-peaks", "background"]);
   });
 
   it("has the title Spirograph and the three controls, in a row of two and a row of one", () => {

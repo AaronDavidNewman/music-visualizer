@@ -72,6 +72,10 @@ Pipeline overview:
                tempos in the windows and on the waveform, before averaging).
     DRAW     - the type's own stages (below) - ``Pictures`` ``(height, width, 3)`` for each frame, 400 rows by 600
                columns.
+               Every type but the contour draws on a background: the colormap's middle color (decay, decay-exp,
+               chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, spirograph) or dark grey
+               (energy-graphs); the Background setting (feature 050, ``background.background_color()``) replaces it with
+               the picked color. The contour has no background (its colors fill the whole picture) and ignores it.
     SAVE     - each picture is written as ``frame_<index>.png`` (a few threads, ``frame_saving.SAVE_WORKERS``) and
                ``render.json`` records the frame rate; the job answers with the settings used and the address of the
                frames.

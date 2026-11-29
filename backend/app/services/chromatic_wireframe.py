@@ -90,6 +90,7 @@ from .array_types import (
     ScreenCoordinates,
 )
 from .chromatic_decay import LETTERS, MAX_POINTS, _check_beat, _check_points, beat_distances, circle_radii, ring_geometry
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_colormap, lookup_table
 from .frame_saving import SAVE_WORKERS
 
@@ -318,7 +319,7 @@ def _frame(heights: LineHeights, colors: LineColors, t: int, X: LineX, backgroun
             in pixels.
         ``colors``: ``LineColors`` ``(frames, 3)`` - the color of every frame's line.
         ``X``: ``LineX`` ``(n,)`` - the position of each sample across the picture, in pixels (the same for every line).
-        ``background``: ``Rgb`` ``(3,)`` - the background color (black).
+        ``background``: ``Rgb`` ``(3,)`` - the background color (the picked one, feature 050, or black).
 
     Returns:
         ``Pictures`` ``(height, width, 3)`` - the picture of frame ``t``.
@@ -338,7 +339,9 @@ def _frame(heights: LineHeights, colors: LineColors, t: int, X: LineX, backgroun
     return np.asarray(canvas.reduce(SUPERSAMPLE), dtype=np.uint8)
 
 
-def write_wireframe_frames(points: ArrayLike, colormap: str, directory: Path, width: int, height: int, beat: BeatPositions | None = None) -> None:
+def write_wireframe_frames(
+    points: ArrayLike, colormap: str, directory: Path, width: int, height: int, beat: BeatPositions | None = None, background: BackgroundColor = None
+) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per row of ``points`` as ``frame_000000.png`` and up.
 
     ``points`` is ``(frames, 12)``: the points of every letter in every frame, in letter order
@@ -350,6 +353,10 @@ def write_wireframe_frames(points: ArrayLike, colormap: str, directory: Path, wi
             order.
         ``beat``: ``BeatPositions`` ``(frames,)`` or ``None`` - the place of each frame in the local energy peak, 0 to
             1; ``None`` gives every line the first color.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (black); it replaces that one color and nothing else.
+    The picked color is both the canvas and the fill below each line that hides the lines behind it.
     """
     colormap = check_colormap(colormap)
     points = _check_points(points)
@@ -360,13 +367,13 @@ def write_wireframe_frames(points: ArrayLike, colormap: str, directory: Path, wi
     width, height = _check_size(width, height)
     line_geometry(width, height)  # refuses a picture that is too small for one line
     colors = line_colors(beat, colormap, frames=points.shape[0])
-    background = np.array(BACKGROUND_COLOR, dtype=np.uint8)
+    background_rgb = np.array(background_or(background, BACKGROUND_COLOR), dtype=np.uint8)  # the picked color, or black
     X = line_heights(np.zeros(LETTERS), width, height)[0]
     heights = np.array([line_heights(row, width, height)[1] for row in points]).reshape(points.shape[0], X.size)
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
-        picture = _frame(heights, colors, index, X, background, width, height)
+        picture = _frame(heights, colors, index, X, background_rgb, width, height)
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

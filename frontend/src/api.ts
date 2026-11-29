@@ -45,6 +45,8 @@ export interface JobResult {
   half_life: number;
   /** Energy graphs: the key half-life of the key votes in seconds, 1 to 60 (feature 049); sent and echoed for every picture. */
   key_half_life: number;
+  /** The background (feature 050): "default" or the picked color as lowercase #rrggbb; echoed for every picture, not used by Contour. */
+  background: string;
   /** Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord, Spirograph and Rhythm Circles: the extra notes k, 1 to the number of notes of the picture (feature 044); sent and echoed for every picture. */
   extra_notes: number;
   /** Contour and Chromatic Wireframe: one .obj file for each frame was made besides the pictures (feature 045); false for the other pictures. */
@@ -103,6 +105,8 @@ export interface JobSettings {
   halfLife: number;
   /** Energy graphs (feature 049): the key half-life in seconds, a whole number from 1 to 60. */
   keyHalfLife: number;
+  /** Background (feature 050): "default" (each picture's own) or a color as #rrggbb. */
+  background: string;
   /** 1 to n, the number of notes of the picture (5, or Notes shown / Number of notes); 1 to 8 for the pictures that do not use it (feature 044). */
   extraNotes: number;
   /** Export 3D files (.obj) on or off (feature 045); sent for every picture, true only for Contour and Chromatic Wireframe. */
@@ -142,6 +146,7 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("vote_limit", String(settings.voteLimit));
   body.append("half_life", String(settings.halfLife));
   body.append("key_half_life", String(settings.keyHalfLife));
+  body.append("background", settings.background);
   body.append("extra_notes", String(settings.extraNotes));
   body.append("export_obj", String(settings.exportObj));
   body.append("decay_low", String(settings.decayLow));

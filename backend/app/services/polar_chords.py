@@ -83,6 +83,7 @@ from .array_types import (
     Rgb,
 )
 from .chords import check_chord_type, measure_chords
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, MIDDLE_COLOR_ROW, check_beat, check_colormap, lookup_table
 from .held_notes import hold_loudest
 from .frame_saving import SAVE_WORKERS
@@ -381,7 +382,8 @@ def _frame(bars: PolarBars, index: int, table: ColorTable, background: Rgb, geom
 
     Arrays:
         ``table``: ``ColorTable`` ``(256, 3)`` - the colors of the colormap.
-        ``background``: ``Rgb`` ``(3,)`` - the background color (the middle color of the colormap).
+        ``background``: ``Rgb`` ``(3,)`` - the background color (the picked one, feature 050, or the middle color of the
+            colormap).
 
     Returns:
         ``Pictures`` ``(height, width, 3)`` - the picture of frame ``index`` of ``bars``.
@@ -407,18 +409,24 @@ def _frame(bars: PolarBars, index: int, table: ColorTable, background: Rgb, geom
     return np.rint(picture).astype(np.uint8).reshape(height, width, 3)
 
 
-def write_polar_frames(bars: PolarBars, colormap: str, directory: Path, width: int, height: int) -> None:
+def write_polar_frames(bars: PolarBars, colormap: str, directory: Path, width: int, height: int, background: BackgroundColor = None) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame of ``bars`` as ``frame_000000.png`` and up. Everything is
-    checked before anything is written."""
+    checked before anything is written.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (the middle color of the colormap); it replaces that one color, edges blending
+    into it, and nothing else.
+    """
     colormap = check_colormap(colormap)
     _check_bars(bars)
     table = lookup_table(colormap)
-    background = table[MIDDLE_COLOR_ROW].astype(np.float32)
+    own = tuple(int(c) for c in table[MIDDLE_COLOR_ROW])
+    background_rgb = np.array(background_or(background, own), dtype=np.float32)  # the picked color, or the middle color
     geometry = _geometry(int(width), int(height))
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
-        picture = _frame(bars, index, table, background, geometry, int(width), int(height))
+        picture = _frame(bars, index, table, background_rgb, geometry, int(width), int(height))
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

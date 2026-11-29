@@ -962,3 +962,29 @@ describe("the Key half-life of Energy graphs (feature 049)", () => {
     expect(formatKeyHalfLife(16)).toBe("16 s");
   });
 });
+
+// ---- feature 050: the background color -------------------------------------------------------------------------------------
+import { BACKGROUND_TYPES, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_COLOR, formatBackground, hasBackground, validateBackground } from "./validation";
+
+describe("the Background (feature 050)", () => {
+  const message = "The background must be default or a color written as # and six hex digits, such as #1a2b3c.";
+
+  it("accepts default and # with six hex digits in either case, with the server's message otherwise", () => {
+    for (const ok of ["default", "#1a2b3c", "#ABCDEF", "#000000", "#fFfFfF"]) expect(validateBackground(ok), ok).toBeNull();
+    for (const bad of ["", "Default", "red", "#fff", "#12345", "#1234567", "123456", "#gggggg", " #123456"]) expect(validateBackground(bad), bad).toBe(message);
+  });
+
+  it("is used by every picture but Contour", () => {
+    expect([...BACKGROUND_TYPES]).toEqual(["decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "rhythm-circles", "chromatic-wireframe", "polychord", "spirograph"]);
+    expect(hasBackground("contour")).toBe(false);
+    expect(hasBackground("nonsense")).toBe(false);
+    expect(hasBackground("polychord")).toBe(true);
+  });
+
+  it("starts at default, with the chooser at black, and reads back in lowercase", () => {
+    expect(DEFAULT_BACKGROUND).toBe("default");
+    expect(DEFAULT_BACKGROUND_COLOR).toBe("#000000");
+    expect(formatBackground("default")).toBe("default");
+    expect(formatBackground("#ABCDEF")).toBe("#abcdef");
+  });
+});

@@ -64,6 +64,7 @@ EXEMPT_MODULES = {
     "routers/images.py",
     "routers/video.py",
     "services/array_types.py",
+    "services/background.py",
     "services/frame_saving.py",
     "services/image_types.py",
 }

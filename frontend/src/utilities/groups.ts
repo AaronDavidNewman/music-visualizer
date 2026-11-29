@@ -1,4 +1,4 @@
-import { beatColoringApplies, gridSettingsApply, isChromaticType, isEnergyType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
+import { beatColoringApplies, gridSettingsApply, hasBackground, isChromaticType, isEnergyType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
 
 /**
  * The groups of the settings form (feature 020): which groups there are, what is in each, which are shown for an image type, and
@@ -48,6 +48,8 @@ export const GROUPS: readonly GroupDefinition[] = [
   // the same two settings for Decay (feature 027) and the pictures after it: the beat always charges them, so no checkbox (the id is from Concentric, feature 025, the first picture that had it)
   { id: "concentric-peaks", title: "Local peaks", controls: ["peak-distance"] },
   { id: "image-smoothing", title: "Image smoothing", controls: ["resolution", "interpolate", "gaussian"] },
+  // the background color (feature 050) of every picture but Contour (whose colors fill the whole picture): a group of its own, last
+  { id: "background", title: "Background", controls: ["background"] },
 ];
 
 /** The ids of the groups that belong to one image type: exactly one of them follows the Image type group. */
@@ -79,6 +81,7 @@ export function groupsFor(imageType: string): string[] {
   if (beatColoringApplies(imageType)) ids.push("local-peaks");
   if (isRingsType(imageType) || isPolarType(imageType) || isChromaticType(imageType) || isRhythmType(imageType) || isPolychordType(imageType) || isSpirographType(imageType)) ids.push("concentric-peaks");
   if (gridSettingsApply(imageType)) ids.push("image-smoothing");
+  if (hasBackground(imageType)) ids.push("background"); // feature 050: last, for every picture but Contour
   return ids;
 }
 

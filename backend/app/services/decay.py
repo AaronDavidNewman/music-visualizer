@@ -95,6 +95,7 @@ from .array_types import (
     RingWeights,
     Rgb,
 )
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, MIDDLE_COLOR_ROW, check_beat, check_colormap, lookup_table
 from .held_notes import hold_loudest
 from .frame_saving import SAVE_WORKERS
@@ -481,7 +482,8 @@ def _frame(points: CirclePoints, colormap: str, background: Rgb, geometry: _Geom
 
     Arrays:
         ``points``: ``CirclePoints`` ``(84,)`` - the points (0 to 64) of each circle in this frame, in cell order.
-        ``background``: ``Rgb`` ``(3,)`` - the color of the background (the middle color of the colormap).
+        ``background``: ``Rgb`` ``(3,)`` - the color of the background (the picked one, feature 050, or the middle color of
+            the colormap).
 
     Returns:
         ``Pictures`` ``(height, width, 3)`` - the picture of the frame.
@@ -504,7 +506,7 @@ def _frame(points: CirclePoints, colormap: str, background: Rgb, geometry: _Geom
     return np.rint(picture).astype(np.uint8)
 
 
-def write_decay_frames(points: ArrayLike, colormap: str, directory: Path, width: int, height: int) -> None:
+def write_decay_frames(points: ArrayLike, colormap: str, directory: Path, width: int, height: int, background: BackgroundColor = None) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per row of ``points`` as ``frame_000000.png`` and up.
 
     ``points`` is ``(frames, 84)``: the points of every circle in every frame, in cell order (see ``circle_points``).
@@ -513,17 +515,22 @@ def write_decay_frames(points: ArrayLike, colormap: str, directory: Path, width:
     Arrays:
         ``points``: ``ArrayLike`` ``(frames, 84)`` - the points (0 to 64) of each circle after each frame, in cell
             order.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (the middle color of the colormap); it replaces that one color, edges blending
+    into it, and nothing else.
     """
     colormap = check_colormap(colormap)
     points = _check_points(points)
     if points.ndim != 2:
         raise ValueError(f"The points must be a (frames, {NOTES}) array (got shape {points.shape}).")
-    background = lookup_table(colormap)[MIDDLE_COLOR_ROW].astype(np.float32)
+    own = tuple(int(c) for c in lookup_table(colormap)[MIDDLE_COLOR_ROW])
+    background_rgb = np.array(background_or(background, own), dtype=np.float32)  # the picked color, or the middle color
     geometry = _geometry(int(width), int(height))
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
-        picture = _frame(points[index], colormap, background, geometry, int(width), int(height))
+        picture = _frame(points[index], colormap, background_rgb, geometry, int(width), int(height))
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

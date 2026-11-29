@@ -49,6 +49,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from .array_types import ArrayLike, ColorLevels, ColorTable, KeyLevels, NoteStrengths, QuasiDecibels
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_colormap, lookup_table
 from .frame_saving import SAVE_WORKERS
 
@@ -238,10 +239,11 @@ class _Layout:
         return self.x(x + BAR_WIDTH * 0.4), self.y(base - tall * 0.3)
 
 
-def _background(layout: _Layout) -> Image.Image:
+def _background(layout: _Layout, color: tuple[int, int, int] = BACKGROUND) -> Image.Image:
     """The part of the picture that never changes: the background color, the title and the octave labels (the name of
-    every C, C2 to C8, under the front row and above the back row)."""
-    picture = Image.new("RGB", (layout.width, layout.height), BACKGROUND)
+    every C, C2 to C8, under the front row and above the back row). ``color`` is the background: dark grey, or the one the
+    user picked (feature 050); the title and the labels keep the ink color whatever it is."""
+    picture = Image.new("RGB", (layout.width, layout.height), color)
     draw = ImageDraw.Draw(picture)
     font = ImageFont.load_default(size=layout.font_size)
     draw.text((layout.x(TITLE_X), layout.y(TITLE_Y)), TITLE, fill=INK, font=font, anchor="lt")
@@ -310,16 +312,21 @@ def _frame(levels: ColorLevels, signature: KeyLevels, energy: KeyLevels, base: I
     return picture
 
 
-def write_energy_frames(data: RecentNoteData, colormap: str, directory: Path, width: int, height: int) -> None:
+def write_energy_frames(data: RecentNoteData, colormap: str, directory: Path, width: int, height: int, background: BackgroundColor = None) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame of ``data`` as ``frame_000000.png`` and up. Everything is
-    checked before anything is written."""
+    checked before anything is written.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (dark grey, ``BACKGROUND``); it replaces that one color and nothing else.
+    The ink of the title and labels and the white edges of the boxes do not change.
+    """
     colormap = check_colormap(colormap)
     _check_data(data)
     if isinstance(width, bool) or isinstance(height, bool) or not isinstance(width, numbers.Integral) or not isinstance(height, numbers.Integral) or width < 1 or height < 1:
         raise ValueError("The picture size must be two whole numbers of at least 1.")
     table = lookup_table(colormap)
     layout = _Layout(int(width), int(height))
-    base = _background(layout)
+    base = _background(layout, background_or(background, BACKGROUND))
     levels = np.asarray(data.levels, dtype=np.float64)
     signature = np.asarray(data.key.signature_levels, dtype=np.float64)
     energy = np.asarray(data.key.energy_levels, dtype=np.float64)

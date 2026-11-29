@@ -332,10 +332,10 @@ describe("the form is a list of titled groups (Story 1)", () => {
   });
 
   it("ties the open state and the problem flag of each of each of the nine groups (the Local peaks group is one of them for either id) to the form", () => {
-    expect((formSource.match(/<SettingsGroup\b/g) ?? []).length).toBe(9); // top, Colormap, Image type, the type's group, Held notes, 3D export, Note layout, Local peaks, Image smoothing
-    expect((formSource.match(/:open="isOpen\(/g) ?? []).length).toBe(9);
-    expect((formSource.match(/:problem="/g) ?? []).length).toBe(9);
-    expect((formSource.match(/@toggle="/g) ?? []).length).toBe(9);
+    expect((formSource.match(/<SettingsGroup\b/g) ?? []).length).toBe(10); // top, Colormap, Image type, the type's group, Held notes, 3D export, Note layout, Local peaks, Image smoothing, Background (feature 050)
+    expect((formSource.match(/:open="isOpen\(/g) ?? []).length).toBe(10);
+    expect((formSource.match(/:problem="/g) ?? []).length).toBe(10);
+    expect((formSource.match(/@toggle="/g) ?? []).length).toBe(10);
   });
 
   it("collapses with the open state that the group reports, so that no value is touched by it", () => {
@@ -582,6 +582,7 @@ describe("the page for Decay (feature 027)", () => {
       ["held-notes", "Held notes", ["extra-notes"]],
       ["note-layout", "Note layout", ["note-layout"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -725,6 +726,7 @@ describe("the page for Decay Exp (feature 030)", () => {
       ["held-notes", "Held notes", ["extra-notes"]],
       ["note-layout", "Note layout", ["note-layout"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -774,6 +776,7 @@ describe("the page for Polar Chords (feature 032)", () => {
       ["held-notes", "Held notes", ["extra-notes"]],
       ["note-layout", "Note layout", ["note-layout"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -842,6 +845,7 @@ describe("the page for Chromatic Decay (feature 035)", () => {
       ["chromatic-decay", "Chromatic Decay", ["threshold", "chromatic-decay-rate"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -924,6 +928,7 @@ describe("the page for Rhythm Circles (features 038 and 047)", () => {
       ["image-type", "Image type", ["image-type"]],
       ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -990,6 +995,7 @@ describe("the page for Chromatic Wireframe (feature 039)", () => {
       ["held-notes", "Held notes", ["extra-notes"]],
       ["obj-export", "3D export", ["export-obj"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -1028,6 +1034,7 @@ describe("the page for Polychord (feature 042)", () => {
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -1197,6 +1204,7 @@ describe("the page for Spirograph (feature 046)", () => {
       ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -1281,6 +1289,7 @@ describe("the page for Energy graphs (feature 048)", () => {
       ["colormap", "Colormap", ["colormap"]],
       ["image-type", "Image type", ["image-type"]],
       ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
+      ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
@@ -1338,5 +1347,42 @@ describe("the page for Energy graphs (feature 048)", () => {
       expect(html, type).not.toContain('id="key-half-life"');
       expect(html, type).not.toContain('data-group="energy-graphs"');
     }
+  });
+});
+
+// ---- feature 050: the background color -------------------------------------------------------------------------------------
+import { backgroundHelp } from "../utilities/help";
+
+describe("the Background group (feature 050)", () => {
+  it("is the last group of every picture but Contour, with the Default background box ticked and no color fields", async () => {
+    for (const type of ["decay", "polychord", "energy-graphs", "chromatic-wireframe"]) {
+      const html = await renderType(type);
+      const groups = groupsOf(html);
+      expect(groups[groups.length - 1].id, type).toBe("background");
+      const box = html.match(/<input id="background"[^>]*>/)?.[0] ?? "";
+      expect(box, type).toContain('type="checkbox"');
+      expect(box, type).toContain("checked");
+      expect(html, type).not.toContain('id="background-color"'); // the chooser and the text appear only once the box is unticked
+      expect(html, type).toContain(backgroundHelp.slice(0, 40));
+    }
+    const contour = await renderType("contour");
+    expect(groupsOf(contour).map((g) => g.id)).not.toContain("background");
+    expect(contour).not.toContain('id="background"');
+  });
+
+  it("sends default, or the picked color in lowercase, and a bad color blocks Create frames and flags the group", () => {
+    expect(formSource).toContain("background: backgroundValue.value");
+    expect(formSource).toContain("useDefaultBackground.value || !backgroundApplies.value ? DEFAULT_BACKGROUND : backgroundText.value.toLowerCase()");
+    expect(formSource).toMatch(/!colormapError\.value &&\s+!backgroundError\.value &&/);
+    expect(formSource).toContain("const backgroundProblem = computed(() => !!backgroundError.value);");
+    expect(formSource).toContain('v-if="!useDefaultBackground"');
+  });
+
+  it("keeps the picked color in the form while the type and colormap change, and the chooser and the text show the same color", () => {
+    expect(formSource).toContain("const useDefaultBackground = ref<boolean>(true);");
+    expect(formSource).toContain("const backgroundText = ref<string>(DEFAULT_BACKGROUND_COLOR);");
+    expect(formSource).toContain(':value="chooserColor"');
+    expect(formSource).toContain('v-model.trim="backgroundText"');
+    expect(formSource).toContain("backgroundText.value = (event.target as HTMLInputElement).value;");
   });
 });

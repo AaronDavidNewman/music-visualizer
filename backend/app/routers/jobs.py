@@ -99,6 +99,7 @@ from ..services.local_peaks import (
     measure_local_peaks,
 )
 from ..services.key_area import DEFAULT_KEY_HALF_LIFE, KEY_HALF_LIFE_MESSAGE, check_key_half_life
+from ..services.background import BACKGROUND_MESSAGE, DEFAULT_BACKGROUND, background_color, check_background
 from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
 from ..services.tempo_votes import DEFAULT_VOTE_LIMIT, VOTE_LIMIT_MESSAGE, check_vote_limit
@@ -391,6 +392,18 @@ def _parse_key_half_life(text: str | None, sent: bool) -> float:
         raise HTTPException(status_code=400, detail=KEY_HALF_LIFE_MESSAGE) from None
 
 
+def _parse_background(text: str | None, sent: bool) -> str:
+    """The requested background (feature 050): ``"default"`` (also when not sent) or a color as lowercase ``#rrggbb``.
+    Anything else is a 400 with the message of the setting, before the file is read. Parsed and echoed for every image type;
+    the contour, which has no background, ignores it."""
+    if text is None and not sent:
+        return DEFAULT_BACKGROUND
+    try:
+        return check_background(text)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=BACKGROUND_MESSAGE) from None
+
+
 def _parse_wave_count(text: str | None, sent: bool) -> int:
     """The requested number of waves of the contour's beat wave. Not sent means the default; anything sent must be a
     whole number 2..10."""
@@ -519,6 +532,7 @@ def create_job(
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
+    background: str | None = Form(None),
     decay_low: str | None = Form(None),
     decay_medium: str | None = Form(None),
     decay_high: str | None = Form(None),
@@ -547,6 +561,7 @@ def create_job(
     vote_limit_value = _parse_vote_limit(vote_limit, "vote_limit" in sent)
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
     key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
+    background_value = _parse_background(background, "background" in sent)
     extra_notes_value = _parse_extra_notes(
         extra_notes, "extra_notes" in sent, image_type_value, polar_notes_value, polychord_settings_value.notes, spirograph_settings_value.notes
     )
@@ -648,6 +663,7 @@ def create_job(
             spirograph_settings=spirograph_settings_value,
             extra_notes=extra_notes_value,
             export_obj=export_obj_value,
+            background=background_color(background_value),  # None (each type's own) or the picked color; the contour ignores it
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")
@@ -693,6 +709,7 @@ def create_job(
         "vote_limit": vote_limit_value,
         "half_life": half_life_value,
         "key_half_life": key_half_life_value,
+        "background": background_value,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

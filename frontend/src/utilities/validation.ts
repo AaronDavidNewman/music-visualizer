@@ -221,6 +221,28 @@ export function isEnergyType(imageType: string): boolean {
   return imageType === "energy-graphs";
 }
 
+/** Background (feature 050): "default" keeps each picture's own background; otherwise a color as # and six hex digits. */
+export const DEFAULT_BACKGROUND = "default";
+export const DEFAULT_BACKGROUND_COLOR = "#000000"; // where the color chooser starts: the page does not know the colormaps' colors
+/** The pictures that have a background: every type but Contour, whose colors fill the whole picture. */
+export const BACKGROUND_TYPES: readonly string[] = IMAGE_TYPES.map((t) => t.value).filter((v) => v !== "contour");
+const backgroundMessage = "The background must be default or a color written as # and six hex digits, such as #1a2b3c.";
+
+/** True when the picture has a background that the Background setting replaces. */
+export function hasBackground(imageType: string): boolean {
+  return BACKGROUND_TYPES.includes(imageType);
+}
+
+/** Returns an error message, or null when the text is "default" or # and six hex digits (the backend's rule and message). */
+export function validateBackground(value: string): string | null {
+  return value === DEFAULT_BACKGROUND || /^#[0-9a-fA-F]{6}$/.test(value) ? null : backgroundMessage;
+}
+
+/** The summary item: "default" or the color in lowercase. */
+export function formatBackground(value: string): string {
+  return value === DEFAULT_BACKGROUND ? "default" : value.toLowerCase();
+}
+
 /**
  * Whether the picture runs the points of Chromatic Decay (feature 035: Decay Exp for the 12 chromatic tones, with its own decay rate, a whole number of frames from 1 to 10)
  * and so has its settings: Chromatic Decay itself, and Chromatic Wireframe (feature 039), which draws the same points as a plot in three dimensions.

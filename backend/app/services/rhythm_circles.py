@@ -98,6 +98,7 @@ from .array_types import (
     CenterDistances,
     Rgb,
 )
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, MIDDLE_COLOR_ROW, check_colormap, lookup_table
 from .frame_saving import SAVE_WORKERS
 from .local_peaks import DEFAULT_RATE, LocalPeaks
@@ -394,7 +395,8 @@ def _frame(angles: CircleAngles, background: Rgb, rings: ColorList, notches: Col
 
     Arrays:
         ``angles``: ``CircleAngles`` ``(6,)`` - the angle of the notch of each ring in this frame, in turns.
-        ``background``: ``Rgb`` ``(3,)`` - the background color (the middle color of the colormap).
+        ``background``: ``Rgb`` ``(3,)`` - the background color (the picked one, feature 050, or the middle color of the
+            colormap).
         ``rings``: ``ColorList`` ``(6, 3)`` - the color of each ring, outer first.
         ``notches``: ``ColorList`` ``(6, 3)`` - the color of the notch of each ring.
 
@@ -412,9 +414,14 @@ def _frame(angles: CircleAngles, background: Rgb, rings: ColorList, notches: Col
     return np.rint(picture).astype(np.uint8).reshape(height, width, 3)
 
 
-def write_rhythm_frames(data: RhythmData, colormap: str, directory: Path, width: int, height: int) -> None:
+def write_rhythm_frames(data: RhythmData, colormap: str, directory: Path, width: int, height: int, background: BackgroundColor = None) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame of ``data`` as ``frame_000000.png`` and up. Everything is
-    checked before anything is written."""
+    checked before anything is written.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (the middle color of the colormap); it replaces that one color, edges blending
+    into it, and nothing else.
+    """
     colormap = check_colormap(colormap)
     angles = _check_data(data)
     for size in (width, height):
@@ -422,14 +429,15 @@ def write_rhythm_frames(data: RhythmData, colormap: str, directory: Path, width:
             raise ValueError("The picture size must be two whole numbers of at least 1.")
     width, height = int(width), int(height)
     table = lookup_table(colormap)
-    background = table[MIDDLE_COLOR_ROW].astype(np.float32)
+    own = tuple(int(c) for c in table[MIDDLE_COLOR_ROW])
+    background_rgb = np.array(background_or(background, own), dtype=np.float32)  # the picked color, or the middle color
     ring_rows, notch_rows = ring_colors_rows()
     rings, notches = table[ring_rows].astype(np.float32), table[notch_rows].astype(np.float32)
     geometry = _geometry(width, height)
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(frame: int) -> None:
-        picture = _frame(angles[frame], background, rings, notches, geometry, width, height)
+        picture = _frame(angles[frame], background_rgb, rings, notches, geometry, width, height)
         Image.fromarray(picture, "RGB").save(directory / f"frame_{frame:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

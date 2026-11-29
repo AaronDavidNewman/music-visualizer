@@ -90,6 +90,7 @@ from .array_types import (
     TrackedValues,
 )
 from .chromatic_decay import beat_distances
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_beat, check_colormap, lookup_table
 from .frame_saving import SAVE_WORKERS
 from .held_notes import hold_loudest
@@ -457,7 +458,9 @@ def pixels_per_unit(extent: float, width: int, height: int) -> float:
     return 0.0 if extent == 0 else room / float(extent)
 
 
-def _frame(curves: SpiroCurves, colors: ArrayLike, width: int, height: int, widths: ArrayLike | None = None) -> Pictures:
+def _frame(
+    curves: SpiroCurves, colors: ArrayLike, width: int, height: int, widths: ArrayLike | None = None, background: tuple[int, int, int] = BACKGROUND_COLOR
+) -> Pictures:
     """One picture, a ``uint8`` array ``(height, width, 3)``: the curves in one ``LineCollection``, each in its color and its
     width, on black, the first curve first (so a later curve lies over an earlier one).
 
@@ -487,7 +490,7 @@ def _frame(curves: SpiroCurves, colors: ArrayLike, width: int, height: int, widt
     line_widths = np.full(len(paths), float(MIN_LINE_WIDTH)) if widths is None else np.asarray(widths, dtype=np.float64)
     if line_widths.shape != (len(paths),) or not np.isfinite(line_widths).all() or (line_widths <= 0).any():
         raise ValueError("The widths must be one number above 0 for each curve.")
-    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in BACKGROUND_COLOR))
+    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in background))  # black unless one was picked
     canvas = FigureCanvasAgg(figure)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.set_xlim(0, width)
@@ -638,6 +641,7 @@ def write_spirograph_frames(
     height: int,
     extra_notes: int = 0,
     beat: ArrayLike | None = None,
+    background: BackgroundColor = None,
 ) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame as ``frame_000000.png`` and up.
 
@@ -652,6 +656,9 @@ def write_spirograph_frames(
 
     ``beat`` (``BeatPositions`` ``(frames,)``, the place of each frame in the local energy peak, 0 to 1, or ``None``) sets the
     turns and the ``rc`` of the curves of each frame's entry (``peak_percents()``); without one every frame is at the top of a peak.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (black); it replaces that one color and nothing else.
     """
     settings = check_spirograph_settings(settings)
     colormap = check_colormap(colormap)
@@ -660,13 +667,14 @@ def write_spirograph_frames(
     percents = peak_percents(beat, len(tracked_values))  # refuses a beat that is not one number from 0 to 1 for each frame
     scale = pixels_per_unit(file_extent(tracked_values, tracked_indices, percents), width, height)  # refuses a picture that is too small
     colors = reduced_colors(colormap)
+    face = background_or(background, BACKGROUND_COLOR)
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
         curves, numbers_of_colors, line_widths = window_curves(
             tracked_values, tracked_indices, index, settings.history, scale, width, height, settings.fade, percents
         )
-        picture = _frame(curves, colors[numbers_of_colors], width, height, line_widths)
+        picture = _frame(curves, colors[numbers_of_colors], width, height, line_widths, face)
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

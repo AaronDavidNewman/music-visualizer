@@ -84,6 +84,7 @@ from .array_types import (
     Rgb,
     TargetColors,
 )
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, MIDDLE_COLOR_ROW, check_beat, check_colormap, lookup_table
 from .held_notes import hold_loudest
 from .frame_saving import SAVE_WORKERS
@@ -646,7 +647,8 @@ def _frame(points: CirclePoints, colormap: str, background: Rgb, geometry: list[
 
     Arrays:
         ``points``: ``CirclePoints`` ``(12,)`` - the points (0 to 64) of each letter in this frame, in letter order.
-        ``background``: ``Rgb`` ``(3,)`` - the background color (the middle color of the colormap).
+        ``background``: ``Rgb`` ``(3,)`` - the background color (the picked one, feature 050, or the middle color of the
+            colormap).
         ``target``: ``TargetColors`` ``(12, 3)`` or ``None`` - the colors of the 12 rings of the target of the beat in
             this frame.
 
@@ -670,7 +672,9 @@ def _frame(points: CirclePoints, colormap: str, background: Rgb, geometry: list[
     return np.rint(picture).astype(np.uint8)
 
 
-def write_chromatic_frames(points: ArrayLike, colormap: str, directory: Path, width: int, height: int, beat: BeatPositions | None = None) -> None:
+def write_chromatic_frames(
+    points: ArrayLike, colormap: str, directory: Path, width: int, height: int, beat: BeatPositions | None = None, background: BackgroundColor = None
+) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per row of ``points`` as ``frame_000000.png`` and up.
 
     ``points`` is ``(frames, 12)``: the points of every letter in every frame, in letter order (see
@@ -684,6 +688,10 @@ def write_chromatic_frames(points: ArrayLike, colormap: str, directory: Path, wi
             order.
         ``beat``: ``BeatPositions`` ``(frames,)`` or ``None`` - the place of each frame in the local energy peak, 0 to
             1; ``None`` draws no target.
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (the middle color of the colormap); it replaces that one color, edges blending
+    into it, and nothing else.
     """
     colormap = check_colormap(colormap)
     points = _check_points(points)
@@ -697,12 +705,13 @@ def write_chromatic_frames(points: ArrayLike, colormap: str, directory: Path, wi
         if isinstance(size, (bool, np.bool_)) or not isinstance(size, numbers.Integral) or size < 1:
             raise ValueError("The picture size must be two whole numbers of at least 1.")
     width, height = int(width), int(height)
-    background = lookup_table(colormap)[MIDDLE_COLOR_ROW].astype(np.float32)
+    own = tuple(int(c) for c in lookup_table(colormap)[MIDDLE_COLOR_ROW])
+    background_rgb = np.array(background_or(background, own), dtype=np.float32)  # the picked color, or the middle color
     geometry = _geometry(width, height)
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
-        picture = _frame(points[index], colormap, background, geometry, width, height, None if targets is None else targets[index])
+        picture = _frame(points[index], colormap, background_rgb, geometry, width, height, None if targets is None else targets[index])
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

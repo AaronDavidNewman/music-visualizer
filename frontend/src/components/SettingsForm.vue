@@ -102,6 +102,10 @@ import {
   isChromaticType,
   noteLayoutApplies,
   validateColormap,
+  validateBackground,
+  hasBackground,
+  DEFAULT_BACKGROUND,
+  DEFAULT_BACKGROUND_COLOR,
   validateFile,
   validateFrameRate,
   validateImageType,
@@ -114,6 +118,7 @@ import {
 } from "../utilities/validation";
 import {
   colormapHelp,
+  backgroundHelp,
   frameRateHelp,
   imageTypeHelp,
   gaussianHelp,
@@ -155,6 +160,9 @@ const emit = defineEmits<{ submit: [file: File, settings: JobSettings] }>();
 const windowSize = ref<number>(DEFAULT_WINDOW_SIZE);
 const frameRateText = ref("30");
 const colormap = ref<string>(DEFAULT_COLORMAP);
+// the Background (feature 050): the default box, and the picked color kept as typed (the chooser and the text field show the same color)
+const useDefaultBackground = ref<boolean>(true);
+const backgroundText = ref<string>(DEFAULT_BACKGROUND_COLOR);
 const threshold = ref<number>(DEFAULT_THRESHOLD);
 const imageType = ref<string>(props.initialImageType ?? DEFAULT_IMAGE_TYPE);
 const resolution = ref<number>(DEFAULT_RESOLUTION);
@@ -187,6 +195,15 @@ const frameRateError = computed(() => validateFrameRate(frameRateText.value));
 const thresholdError = computed(() => validateThreshold(threshold.value));
 const imageTypeError = computed(() => validateImageType(imageType.value));
 const colormapError = computed(() => validateColormap(colormap.value));
+const backgroundApplies = computed(() => hasBackground(imageType.value)); // every picture but Contour
+// the color only counts when it is used: not with the default box ticked, and not for Contour
+const backgroundError = computed(() => (useDefaultBackground.value || !backgroundApplies.value ? null : validateBackground(backgroundText.value)));
+const backgroundValue = computed(() => (useDefaultBackground.value || !backgroundApplies.value ? DEFAULT_BACKGROUND : backgroundText.value.toLowerCase()));
+// the chooser only takes a valid color: while the text is being typed it keeps the last valid one
+const chooserColor = computed(() => (validateBackground(backgroundText.value) === null && backgroundText.value !== DEFAULT_BACKGROUND ? backgroundText.value.toLowerCase() : DEFAULT_BACKGROUND_COLOR));
+function onChooseColor(event: Event) {
+  backgroundText.value = (event.target as HTMLInputElement).value;
+}
 const resolutionError = computed(() => validateResolution(resolution.value));
 const noteCountError = computed(() => validateNoteCount(noteCount.value));
 const interpolateError = computed(() => validateInterpolate(interpolate.value));
@@ -219,6 +236,7 @@ const canSubmit = computed(
     !thresholdError.value &&
     !imageTypeError.value &&
     !colormapError.value &&
+    !backgroundError.value &&
     !resolutionError.value &&
     !noteCountError.value &&
     !interpolateError.value &&
@@ -251,6 +269,7 @@ const typeGroup = computed(() => shownGroups.value.find((id) => TYPE_GROUP_IDS.i
 const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoothing"));
 const showHeldNotes = computed(() => shownGroups.value.includes("held-notes"));
 const showObjExport = computed(() => shownGroups.value.includes("obj-export"));
+const showBackground = computed(() => shownGroups.value.includes("background")); // feature 050
 // the Local peaks group has one of two ids: local-peaks (Contour: with the checkbox) or concentric-peaks (Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe and Polychord: without; the id is from the first picture that had it)
 const showNoteLayout = computed(() => noteLayoutApplies(imageType.value));
 const peaksGroup = computed(() => shownGroups.value.find((id) => id === "local-peaks" || id === "concentric-peaks") ?? "");
@@ -267,6 +286,7 @@ function onToggle(id: string, open: boolean) {
 // A group is flagged "needs attention" when one of its controls has a value that is not allowed (the same errors that disable Create frames).
 const analysisProblem = computed(() => !!(windowError.value || frameRateError.value));
 const colormapProblem = computed(() => !!colormapError.value);
+const backgroundProblem = computed(() => !!backgroundError.value);
 const imageTypeProblem = computed(() => !!imageTypeError.value);
 const typeGroupProblem = computed(
   () =>
@@ -323,6 +343,7 @@ function onSubmit() {
     voteLimit: voteLimit.value,
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
+    background: backgroundValue.value,
     extraNotes: extraNotes.value,
     exportObj: usesObjExport(imageType.value) && exportObj.value, // a stale check is never sent as true for a picture without the export
     beatColoring: beatColoring.value,
@@ -881,6 +902,36 @@ function onSubmit() {
       </div>
     </SettingsGroup>
 
+
+    <SettingsGroup
+      v-if="showBackground"
+      id="background"
+      :title="groupTitle('background')"
+      :open="isOpen(openState, 'background')"
+      :problem="backgroundProblem"
+      @toggle="onToggle('background', $event)"
+    >
+      <div class="field">
+        <div class="field-head">
+          <label for="background">Default background</label>
+          <InfoPopover label="background" :text="backgroundHelp" />
+        </div>
+        <input id="background" v-model="useDefaultBackground" type="checkbox" :disabled="busy" />
+        <div v-if="!useDefaultBackground" class="background-pick">
+          <input id="background-color" type="color" aria-label="Background color" :value="chooserColor" :disabled="busy" @input="onChooseColor" />
+          <input
+            id="background-text"
+            v-model.trim="backgroundText"
+            type="text"
+            aria-label="Background color as hex"
+            maxlength="7"
+            spellcheck="false"
+            :disabled="busy"
+          />
+        </div>
+        <small v-if="backgroundError" class="error">{{ backgroundError }}</small>
+      </div>
+    </SettingsGroup>
     <button type="submit" :disabled="!canSubmit || busy">{{ busy ? "Working…" : "Create frames" }}</button>
   </form>
 </template>
@@ -918,6 +969,22 @@ function onSubmit() {
 }
 .field input[type="checkbox"] {
   justify-self: start;
+}
+/* the Background (feature 050): the color chooser and its hex text side by side */
+.background-pick {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.field .background-pick input[type="color"] {
+  width: 2.5rem;
+  height: 1.8rem;
+  padding: 0;
+  flex: none;
+}
+.field .background-pick input[type="text"] {
+  width: 6rem;
+  font-variant-numeric: tabular-nums;
 }
 small {
   color: #555;

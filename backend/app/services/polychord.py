@@ -75,6 +75,7 @@ from .array_types import (
     StartAngles,
 )
 from .chromatic_decay import FIFTH, FIRST_LETTER_AT_TOP, LETTERS, _check_beat, beat_distances
+from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_colormap, lookup_table
 from .held_notes import hold_loudest
 from .frame_saving import SAVE_WORKERS
@@ -474,7 +475,7 @@ def figure_segments(
     return segments, np.tile(widths, copies)
 
 
-def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, height: int) -> Pictures:
+def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, height: int, background: tuple[int, int, int] = BACKGROUND_COLOR) -> Pictures:
     """One picture, a ``uint8`` array ``(height, width, 3)``: the pieces in one ``LineCollection``, in one color, on
     black.
 
@@ -495,7 +496,7 @@ def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, h
     from matplotlib.collections import LineCollection
     from matplotlib.figure import Figure
 
-    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in BACKGROUND_COLOR))
+    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in background))  # black unless one was picked
     canvas = FigureCanvasAgg(figure)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.set_xlim(0, width)
@@ -524,6 +525,7 @@ def write_polychord_frames(
     width: int,
     height: int,
     extra_notes: int = 0,
+    background: BackgroundColor = None,
 ) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame as ``frame_000000.png`` and up.
 
@@ -541,6 +543,9 @@ def write_polychord_frames(
 
     ``extra_notes`` is the Extra notes setting k, 0 (the default: the old loudest notes) to the number of notes of the figure:
     a note that is still among the loudest ``notes + extra_notes`` keeps its link (see ``held_notes``).
+
+    ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
+    default) for the type's own background (black); it replaces that one color and nothing else.
     """
     settings = check_polychord_settings(settings)
     colormap = check_colormap(colormap)
@@ -562,11 +567,12 @@ def write_polychord_frames(
     turns = link_turns(letters)
     copies = copy_counts(checked_beat, settings.min_copies, settings.max_copies, frames)
     angles = start_angles(settings.rotation, frame_rate, frames)
+    face = background_or(background, BACKGROUND_COLOR)
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(index: int) -> None:
         segments, widths = figure_segments(turns[index], letters[index], float(angles[index]), int(copies[index]), width, height, settings.notes)
-        picture = _frame(segments, widths, colors[index], width, height)
+        picture = _frame(segments, widths, colors[index], width, height, face)
         Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
 
     with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:

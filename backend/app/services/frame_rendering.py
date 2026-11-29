@@ -25,7 +25,8 @@ Order of operations:
        windows a frame owns (or the last earlier window).
     4. Check every setting before anything is written - ``write_frames()`` - colormap, threshold, image type, resolution,
        note count, interpolate, gaussian, note layout, decay rate and amounts, wave count, polar notes, the Polychord and
-       Spirograph settings, extra notes (k, 0 to the number of notes of the picture) and ``beat`` (``BeatPositions`` ``(frames,)`` or ``None``).
+       Spirograph settings, extra notes (k, 0 to the number of notes of the picture), ``beat`` (``BeatPositions`` ``(frames,)`` or ``None``)
+       and the background (feature 050: ``None`` or one color; passed to every type but the contour).
     5. Find the largest note value of the whole file - ``write_frames()`` - the ``peak`` that the threshold and the
        colors are measured against.
     6. Draw, by image type (each type's own steps are in its module and in the overview of ``image_types``):
@@ -55,6 +56,7 @@ from pathlib import Path
 import numpy as np
 
 from .array_types import ArrayLike, BeatPositions, HiddenMask, NoteStrengths, WindowRanges
+from .background import BackgroundColor, check_background_color
 from .colormaps import DEFAULT_COLORMAP, check_beat, check_colormap
 from .beat_wave import DEFAULT_WAVE_COUNT, check_wave_count
 from .decay import DEFAULT_DECAY_AMOUNTS, DEFAULT_DECAY_RATE, check_decay_amounts, check_decay_rate, circle_points, write_decay_frames
@@ -231,6 +233,7 @@ def write_frames(
     spirograph_settings: SpirographSettings = DEFAULT_SPIROGRAPH_SETTINGS,
     extra_notes: int = 0,
     export_obj: bool = False,
+    background: BackgroundColor = None,
 ) -> None:
     """Save one PNG per row of ``frames`` (averaged note values) as ``frame_000000.png`` and up.
 
@@ -270,6 +273,11 @@ def write_frames(
     threshold and the colors are worked out for all frames as before; only the drawing is skipped. The number of frames,
     their names and the size do not change, and at 1 nothing changes. ``resolution``, ``note_count``, ``interpolate``
     and ``gaussian`` describe the grid of ``contour`` and are accepted and ignored by the other image types.
+
+    ``background`` (feature 050; ``None``, the default, or one color as (red, green, blue) from 0 to 255) replaces the
+    background of every image type but ``contour``, which has none (its colors fill the whole picture) and ignores it:
+    the colormap's middle color of ``decay``, ``decay-exp``, ``chromatic-decay``, ``polar-chords`` and ``rhythm-circles``,
+    the black of ``chromatic-wireframe``, ``polychord`` and ``spirograph`` and the dark grey of ``energy-graphs``.
 
     ``beat`` (feature 024; ``None`` or one number from 0 to 1 for each frame, the frame's place in the local energy
     peak, see ``local_peaks``) is used by ``contour`` (its beat wave, see ``wave_count``), ``decay``, ``decay-exp``,
@@ -394,6 +402,7 @@ def write_frames(
     spirograph_settings = check_spirograph_settings(spirograph_settings)
     extra_notes = _check_extra_notes(extra_notes, image_type, polar_notes, polychord_settings, spirograph_settings)
     export_obj = _check_export_obj(export_obj, image_type)
+    background = check_background_color(background)
     if beat is not None:
         # checked for every image type, used by contour, decay, decay-exp, polar-chords, chromatic-decay and
         # chromatic-wireframe
@@ -402,12 +411,12 @@ def write_frames(
     # 84 discs that keep points from frame to frame; the grid settings above are checked and not used
     if image_type == "decay":
         points = circle_points(frames, beat, note_layout, decay_rate, decay_amounts, extra_notes)
-        write_decay_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT)
+        write_decay_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # the same discs with the points gained and lost along an exponential curve; decay_amounts is checked and not used
     if image_type == "decay-exp":
         points = decay_exp_points(frames, beat, note_layout, decay_rate, extra_notes)
-        write_decay_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT)
+        write_decay_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # the 12 letters on a ring, decaying to the letters 5 and 7 above; note_layout and decay_amounts are checked and not
     # used
@@ -415,14 +424,14 @@ def write_frames(
         # a note under the threshold of the whole file is 0 before the letters are charged
         points = chromatic_points(frames, beat, decay_rate, threshold, extra_notes)
         # the beat also fills the target in the middle
-        write_chromatic_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, beat=beat)
+        write_chromatic_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, beat=beat, background=background)
         return
     # the same points as chromatic-decay, drawn as a line for each frame in three dimensions; note_layout and
     # decay_amounts are checked and not used
     if image_type == "chromatic-wireframe":
         points = chromatic_points(frames, beat, decay_rate, threshold, extra_notes)
         # the beat decides the color of every line
-        write_wireframe_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, beat=beat)
+        write_wireframe_frames(points, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, beat=beat, background=background)
         if export_obj:  # the 3D files of the same points (feature 045)
             write_wireframe_obj(points, colormap, directory / OBJ_FOLDER, beat)
         return
@@ -432,7 +441,7 @@ def write_frames(
             raise ValueError("The energy graphs need the energy data.")
         if energy.frame_count != len(frames):
             raise ValueError(f"The energy data has {energy.frame_count} frames but {len(frames)} were given.")
-        write_energy_frames(energy, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT)
+        write_energy_frames(energy, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # the loudest notes as a rosette of tapering links, from the note values, ``beat`` and the tempos in
     # ``polychord`` (the rest of the settings above are checked and not used)
@@ -441,12 +450,12 @@ def write_frames(
             raise ValueError("Polychord needs the polychord data.")
         if polychord.tempos.shape != (len(frames),):
             raise ValueError(f"The polychord data has {polychord.tempos.size} tempos but {len(frames)} frames were given.")
-        write_polychord_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes)
+        write_polychord_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, background)
         return
     # the spirograph curves of the loudest notes of the last frames, from the note values and the beat (the rest of the settings
     # above are checked and not used; there is no tempo or other measurement)
     if image_type == "spirograph":
-        write_spirograph_frames(frames, spirograph_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, beat)
+        write_spirograph_frames(frames, spirograph_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, beat, background)
         return
     # six notched rings turned by ``rhythm`` (the rest of the settings above are checked and not used)
     if image_type == "rhythm-circles":
@@ -454,12 +463,12 @@ def write_frames(
             raise ValueError("Rhythm Circles needs the rhythm data.")
         if rhythm.frame_count != len(frames):
             raise ValueError(f"The rhythm data has {rhythm.frame_count} frames but {len(frames)} were given.")
-        write_rhythm_frames(rhythm, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT)
+        write_rhythm_frames(rhythm, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # a polar bar graph: the loudest notes clockwise, the chord counterclockwise; the grid settings above are checked
     # and not used
     if image_type == "polar-chords":
-        write_polar_frames(polar_bars(frames, beat, polar_notes, note_layout, extra_notes), colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT)
+        write_polar_frames(polar_bars(frames, beat, polar_notes, note_layout, extra_notes), colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     columns, rows = GRID_COLUMNS * resolution, GRID_ROWS * resolution  # the contour: the last image type
     shown = spread_notes(frames[:, :SHOWN_NOTES], note_count)  # (the contour always has the rows layout)

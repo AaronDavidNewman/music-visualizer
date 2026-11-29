@@ -52,6 +52,9 @@ export const extraNotesHelp =
 export const voteLimitHelp =
   "1 to 100 (default 40). Only used by Rhythm Circles. Every time a new note starts, each of the 18 tempos (76 to 144 beats per minute in steps of 4) loses 1 vote, and each tempo at which the time since one of the two notes before it could be a half, quarter, eighth or sixteenth note gains 2 votes, or 1 vote if it could only be a dotted note or a triplet (the votes are kept once for a beat divided in 2 and once for a beat divided in 3). No tempo can have more votes than this limit, and none fewer than 0. A low limit makes a tempo be forgotten after a few notes, so the tempos follow the music quickly; a high one makes a tempo stay for a long time after the music has changed.";
 
+export const backgroundHelp =
+  "The color behind the picture. Default background keeps each picture's own: the middle color of the colormap for Decay, Decay Exp, Chromatic Decay, Polar Chords and Rhythm Circles; black for Chromatic Wireframe, Polychord and Spirograph; dark grey for Energy graphs. Untick it to pick your own color with the chooser or by typing it as # and six hex digits (such as #1a2b3c). Only the background changes: the circles, bars, lines and boxes keep their colors and their edges blend into the new color. Energy graphs' title and labels stay light grey and its box edges white, so they are hard to read on a light background. Contour has no background (its colors fill the whole picture), so the setting does nothing there.";
+
 export const keyHalfLifeHelp =
   "A whole number of seconds from 1 to 60 (default 16). Only used by Energy graphs. The votes of both key areas (the key signatures and the energy of the note names) halve every this many seconds: a short half-life follows passing chords and short changes of key, a long one holds the key of a whole section.";
 
