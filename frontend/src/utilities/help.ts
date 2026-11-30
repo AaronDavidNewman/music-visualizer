@@ -55,6 +55,12 @@ export const voteLimitHelp =
 export const backgroundHelp =
   "The color behind the picture. Default background keeps each picture's own: the middle color of the colormap for Decay, Decay Exp, Chromatic Decay, Polar Chords and Rhythm Circles; black for Chromatic Wireframe, Polychord and Spirograph; dark grey for Energy graphs. Untick it to pick your own color with the chooser or by typing it as # and six hex digits (such as #1a2b3c). Only the background changes: the circles, bars, lines and boxes keep their colors and their edges blend into the new color. Energy graphs' title and labels stay light grey and its box edges white, so they are hard to read on a light background. Contour has no background (its colors fill the whole picture), so the setting does nothing there.";
 
+export const glowHelp =
+  "0 to 100 percent (default 50). Only used by Spirograph and Polychord. Gives every line, and its trail, a soft halo of its own color, brightest next to the line and fading outward, so the picture looks lit like neon. The halo is the same size relative to the picture at any size, the lines themselves keep their colors, and nothing goes brighter than white. 0 turns it off; with Glow and Trail length both 0 the pictures are the old flat ones. On a light background the halo is a soft tint of the line color and is hard to see.";
+
+export const trailHelp =
+  "0 to 4 seconds (default 1). Only used by Spirograph and Polychord. Each picture keeps a fading copy of the pictures before it, so moving and turning lines leave a trace that fades into the background (the picked one too). The trail length is how long a line takes to fade away completely, whatever the frame rate; most of it fades in the first part, so a 1 second trail looks like a short sweep behind the lines. 0 turns it off.";
+
 export const keyHalfLifeHelp =
   "A whole number of seconds from 1 to 60 (default 16). Only used by Energy graphs. The votes of both key areas (the key signatures and the energy of the note names) halve every this many seconds: a short half-life follows passing chords and short changes of key, a long one holds the key of a whole section.";
 

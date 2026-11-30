@@ -988,3 +988,32 @@ describe("the Background (feature 050)", () => {
     expect(formatBackground("#ABCDEF")).toBe("#abcdef");
   });
 });
+
+// ---- feature 051: glow and trails -------------------------------------------------------------------------------------
+import { DEFAULT_GLOW, DEFAULT_TRAIL, GLOW_RANGE, GLOW_TRAIL_TYPES, TRAIL_RANGE, formatGlow, formatTrail, hasGlowTrails, validateGlow, validateTrail } from "./validation";
+
+describe("Glow and Trail length (feature 051)", () => {
+  it("accept 0 to 100 percent and 0 to 4 seconds, with the server's messages", () => {
+    for (const ok of [0, 5, 50, 100, "12.5"]) expect(validateGlow(ok), String(ok)).toBeNull();
+    for (const bad of [-1, 100.5, "", "lots", Number.NaN]) expect(validateGlow(bad), String(bad)).toBe("The glow must be a number from 0 to 100.");
+    for (const ok of [0, 0.1, 1, 4, "2.5"]) expect(validateTrail(ok), String(ok)).toBeNull();
+    for (const bad of [-0.1, 4.1, "", "a second"]) expect(validateTrail(bad), String(bad)).toBe("The trail length must be a number of seconds from 0 to 4.");
+  });
+
+  it("are on by default, for Spirograph and Polychord only", () => {
+    expect([DEFAULT_GLOW, DEFAULT_TRAIL]).toEqual([50, 1]);
+    expect(GLOW_RANGE).toEqual({ min: 0, max: 100, step: 5 });
+    expect(TRAIL_RANGE).toEqual({ min: 0, max: 4, step: 0.1 });
+    expect([...GLOW_TRAIL_TYPES]).toEqual(["polychord", "spirograph"]);
+    expect(hasGlowTrails("spirograph") && hasGlowTrails("polychord")).toBe(true);
+    for (const other of ["contour", "decay", "chromatic-wireframe", "nonsense"]) expect(hasGlowTrails(other), other).toBe(false);
+  });
+
+  it("read as a percent and seconds, or off at 0", () => {
+    expect(formatGlow(50)).toBe("50%");
+    expect(formatGlow(0)).toBe("off");
+    expect(formatTrail(1)).toBe("1 s");
+    expect(formatTrail(0.30000000000000004)).toBe("0.3 s");
+    expect(formatTrail(0)).toBe("off");
+  });
+});

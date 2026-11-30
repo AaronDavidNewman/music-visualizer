@@ -48,16 +48,17 @@ Order of operations:
        ``figure_segments()`` (``LinkSegments`` ``(segments, 2, 2)`` and ``LinkWidths`` ``(segments,)``, using
        ``link_length()``), put them in one ``LineCollection`` in the frame's color: ``Pictures`` ``(height, width, 3)``,
        saved as ``frame_<index>.png``.
+    8. (feature 051, when the glow or the trail is above 0) draw the pieces on a transparent canvas instead - ``_frame(...,
+       transparent=True)`` - ``LineLayer`` ``(height, width, 4)``, and lay each frame over the faded frames before it and add
+       the halo, in frame order - ``glow_trails.write_glow_frames()`` - ``Pictures`` ``(height, width, 3)``.
 """
 
 import math
 import numbers
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from .array_types import (
     ArrayLike,
@@ -65,6 +66,7 @@ from .array_types import (
     CopyCounts,
     FigureColors,
     FrameTempos,
+    LineLayer,
     LinkSegments,
     LinkTurns,
     LinkWidths,
@@ -79,6 +81,7 @@ from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_colormap, lookup_table
 from .held_notes import hold_loudest
 from .frame_saving import SAVE_WORKERS
+from .glow_trails import NO_GLOW_TRAILS, GlowTrails, check_glow_trails, line_layer, write_glow_frames
 from .local_peaks import LocalPeaks
 from .tempo_finder import HIGH_LIMIT, LOW_LIMIT, START_TEMPO, find_tempo
 
@@ -475,9 +478,20 @@ def figure_segments(
     return segments, np.tile(widths, copies)
 
 
-def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, height: int, background: tuple[int, int, int] = BACKGROUND_COLOR) -> Pictures:
+def _frame(
+    segments: LinkSegments,
+    widths: LinkWidths,
+    color: Rgb,
+    width: int,
+    height: int,
+    background: tuple[int, int, int] = BACKGROUND_COLOR,
+    transparent: bool = False,
+) -> Pictures | LineLayer:
     """One picture, a ``uint8`` array ``(height, width, 3)``: the pieces in one ``LineCollection``, in one color, on
     black.
+
+    With ``transparent`` (feature 051, for the glow and the trail) the pieces are drawn on a transparent canvas instead and
+    the result is a ``LineLayer`` ``(height, width, 4)``: the line colors and their coverage, 0 to 1.
 
     The figure is a matplotlib ``Figure`` (not a ``pyplot`` figure, so that several threads can draw at once) whose axes
     fill it and whose units are pixels with y pointing down; a width of ``w`` pixels is ``w x 72 / 100`` points. The
@@ -496,7 +510,8 @@ def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, h
     from matplotlib.collections import LineCollection
     from matplotlib.figure import Figure
 
-    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in background))  # black unless one was picked
+    face = (0.0, 0.0, 0.0, 0.0) if transparent else tuple(c / 255 for c in background)  # black unless one was picked
+    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=face)
     canvas = FigureCanvasAgg(figure)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.set_xlim(0, width)
@@ -508,6 +523,8 @@ def _frame(segments: LinkSegments, widths: LinkWidths, color: Rgb, width: int, h
             LineCollection(segments, linewidths=np.asarray(widths) * POINTS_PER_INCH / DPI, colors=[rgb], capstyle="round", joinstyle="round")
         )
     canvas.draw()
+    if transparent:
+        return line_layer(np.asarray(canvas.buffer_rgba()), width, height, SIZE_MESSAGE)
     picture = np.asarray(canvas.buffer_rgba())[:, :, :3].copy()
     if picture.shape != (height, width, 3):
         raise ValueError(SIZE_MESSAGE)
@@ -526,6 +543,7 @@ def write_polychord_frames(
     height: int,
     extra_notes: int = 0,
     background: BackgroundColor = None,
+    glow_trails: GlowTrails = NO_GLOW_TRAILS,
 ) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame as ``frame_000000.png`` and up.
 
@@ -546,8 +564,12 @@ def write_polychord_frames(
 
     ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
     default) for the type's own background (black); it replaces that one color and nothing else.
+
+    ``glow_trails`` (feature 051; the default, both 0, is the old picture) adds a halo and a fading trail, timed by
+    ``frame_rate`` (``glow_trails.write_glow_frames``).
     """
     settings = check_polychord_settings(settings)
+    glow_trails = check_glow_trails(glow_trails)
     colormap = check_colormap(colormap)
     notes_values = _check_values(values)
     frames = notes_values.shape[0]
@@ -570,11 +592,8 @@ def write_polychord_frames(
     face = background_or(background, BACKGROUND_COLOR)
     directory.mkdir(parents=True, exist_ok=True)
 
-    def write(index: int) -> None:
+    def draw(index: int, transparent: bool) -> Pictures | LineLayer:
         segments, widths = figure_segments(turns[index], letters[index], float(angles[index]), int(copies[index]), width, height, settings.notes)
-        picture = _frame(segments, widths, colors[index], width, height, face)
-        Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
+        return _frame(segments, widths, colors[index], width, height, face, transparent)
 
-    with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:
-        for future in [pool.submit(write, index) for index in range(frames)]:
-            future.result()  # raises the first error of a worker, if there was one
+    write_glow_frames(lambda index: draw(index, False), lambda index: draw(index, True), frames, directory, face, glow_trails, frame_rate, SAVE_WORKERS)

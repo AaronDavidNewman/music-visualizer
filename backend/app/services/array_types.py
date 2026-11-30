@@ -978,6 +978,22 @@ ColorTable = npt.NDArray[np.uint8]
 #            ``chromatic_decay``, ``chromatic_wireframe``, ``rhythm_circles``, ``polychord``, ``spirograph``).
 Pictures = npt.NDArray[np.uint8]
 
+# --- Glow and trails (feature 051) -----------------------------------------------------------------------------------
+
+# LineLayer: the lines of one picture drawn on a transparent canvas.
+#   Shape: `(height, width, 4)`: rows from the top, columns from the left, then red, green, blue and the coverage.
+#   Meaning: the color of the line at each pixel (0 to 255 each channel) and how much of the pixel the lines cover, from 0
+#            (nothing drawn: the color does not matter) to 1 (fully covered); float32.
+#   Made by: `spirograph._frame` and `polychord._frame` with `transparent=True`.
+LineLayer = npt.NDArray[np.float32]
+
+# PictureOffsets: a picture measured from its background color.
+#   Shape: `(height, width, 3)`: rows from the top, columns from the left, then red, green and blue.
+#   Meaning: each channel of the picture minus the same channel of the background, signed, from -255 to 255 (0 is the
+#            background itself); float32. A trail fades toward 0, a glow adds in the direction of the line.
+#   Made by: `glow_trails.compose`, `glow_trails.fade` and `glow_trails.glow`.
+PictureOffsets = npt.NDArray[np.float32]
+
 # --- the 3D export (feature 045) --------------------------------------------------------------------------------------
 
 # MeshVertices: the points of the mesh of one frame of the 3D export.

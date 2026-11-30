@@ -229,7 +229,7 @@ def test_the_frames_are_what_the_library_draws_from_what_the_job_gave_write_fram
     job = poly(client, pulse_wav(), polychord_notes="8", polychord_min_copies="2", polychord_max_copies="10", polychord_rotation="45").json()
     (values, kwargs), = calls
     data = kwargs["polychord"]
-    pc.write_polychord_frames(values, kwargs["beat"], data.tempos, kwargs["polychord_settings"], data.frame_rate, kwargs["colormap"], tmp_path / "expected", WIDTH, HEIGHT, kwargs["extra_notes"])  # the Extra notes the job used (2 by default)
+    pc.write_polychord_frames(values, kwargs["beat"], data.tempos, kwargs["polychord_settings"], data.frame_rate, kwargs["colormap"], tmp_path / "expected", WIDTH, HEIGHT, kwargs["extra_notes"], glow_trails=kwargs["glow_trails"])  # the Extra notes the job used (2 by default) and the glow and trail (feature 051)
     expected = [(tmp_path / "expected" / f"frame_{i:06d}.png").read_bytes() for i in range(job["frame_count"])]
     assert served_bytes(client, job) == expected
     assert any(picture(client, job, i).any() for i in range(job["frame_count"]))  # something was drawn
@@ -243,8 +243,8 @@ def test_the_defaults_are_the_settings_the_job_gives_when_none_is_sent(client, m
 
 def test_the_picture_turns_with_the_rotation_through_the_job(client):
     audio = pulse_wav(seconds=3.0)
-    still = served_bytes(client, poly(client, audio, polychord_rotation="0").json())
-    turning = served_bytes(client, poly(client, audio, polychord_rotation="90").json())
+    still = served_bytes(client, poly(client, audio, polychord_rotation="0", glow="0", trail="0").json())  # a trail would make every frame differ
+    turning = served_bytes(client, poly(client, audio, polychord_rotation="90", glow="0", trail="0").json())
     assert still[0] == turning[0]  # frame 0 starts at 0 degrees
     assert still[1] != turning[1]
     assert len(set(turning)) > len(set(still))

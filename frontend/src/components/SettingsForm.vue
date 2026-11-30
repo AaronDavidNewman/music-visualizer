@@ -106,6 +106,15 @@ import {
   hasBackground,
   DEFAULT_BACKGROUND,
   DEFAULT_BACKGROUND_COLOR,
+  GLOW_RANGE,
+  TRAIL_RANGE,
+  DEFAULT_GLOW,
+  DEFAULT_TRAIL,
+  hasGlowTrails,
+  validateGlow,
+  validateTrail,
+  formatGlow,
+  formatTrail,
   validateFile,
   validateFrameRate,
   validateImageType,
@@ -119,6 +128,8 @@ import {
 import {
   colormapHelp,
   backgroundHelp,
+  glowHelp,
+  trailHelp,
   frameRateHelp,
   imageTypeHelp,
   gaussianHelp,
@@ -163,6 +174,9 @@ const colormap = ref<string>(DEFAULT_COLORMAP);
 // the Background (feature 050): the default box, and the picked color kept as typed (the chooser and the text field show the same color)
 const useDefaultBackground = ref<boolean>(true);
 const backgroundText = ref<string>(DEFAULT_BACKGROUND_COLOR);
+// the Glow and the Trail length (feature 051) of Spirograph and Polychord: on by default
+const glow = ref<number>(DEFAULT_GLOW);
+const trail = ref<number>(DEFAULT_TRAIL);
 const threshold = ref<number>(DEFAULT_THRESHOLD);
 const imageType = ref<string>(props.initialImageType ?? DEFAULT_IMAGE_TYPE);
 const resolution = ref<number>(DEFAULT_RESOLUTION);
@@ -201,6 +215,10 @@ const backgroundError = computed(() => (useDefaultBackground.value || !backgroun
 const backgroundValue = computed(() => (useDefaultBackground.value || !backgroundApplies.value ? DEFAULT_BACKGROUND : backgroundText.value.toLowerCase()));
 // the chooser only takes a valid color: while the text is being typed it keeps the last valid one
 const chooserColor = computed(() => (validateBackground(backgroundText.value) === null && backgroundText.value !== DEFAULT_BACKGROUND ? backgroundText.value.toLowerCase() : DEFAULT_BACKGROUND_COLOR));
+// the glow and the trail only count for Spirograph and Polychord
+const glowTrailsApply = computed(() => hasGlowTrails(imageType.value));
+const glowError = computed(() => (glowTrailsApply.value ? validateGlow(glow.value) : null));
+const trailError = computed(() => (glowTrailsApply.value ? validateTrail(trail.value) : null));
 function onChooseColor(event: Event) {
   backgroundText.value = (event.target as HTMLInputElement).value;
 }
@@ -237,6 +255,8 @@ const canSubmit = computed(
     !imageTypeError.value &&
     !colormapError.value &&
     !backgroundError.value &&
+    !glowError.value &&
+    !trailError.value &&
     !resolutionError.value &&
     !noteCountError.value &&
     !interpolateError.value &&
@@ -270,6 +290,7 @@ const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoo
 const showHeldNotes = computed(() => shownGroups.value.includes("held-notes"));
 const showObjExport = computed(() => shownGroups.value.includes("obj-export"));
 const showBackground = computed(() => shownGroups.value.includes("background")); // feature 050
+const showGlowTrails = computed(() => shownGroups.value.includes("glow-trails")); // feature 051
 // the Local peaks group has one of two ids: local-peaks (Contour: with the checkbox) or concentric-peaks (Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe and Polychord: without; the id is from the first picture that had it)
 const showNoteLayout = computed(() => noteLayoutApplies(imageType.value));
 const peaksGroup = computed(() => shownGroups.value.find((id) => id === "local-peaks" || id === "concentric-peaks") ?? "");
@@ -287,6 +308,7 @@ function onToggle(id: string, open: boolean) {
 const analysisProblem = computed(() => !!(windowError.value || frameRateError.value));
 const colormapProblem = computed(() => !!colormapError.value);
 const backgroundProblem = computed(() => !!backgroundError.value);
+const glowTrailsProblem = computed(() => !!(glowError.value || trailError.value));
 const imageTypeProblem = computed(() => !!imageTypeError.value);
 const typeGroupProblem = computed(
   () =>
@@ -344,6 +366,8 @@ function onSubmit() {
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
     background: backgroundValue.value,
+    glow: glow.value,
+    trail: trail.value,
     extraNotes: extraNotes.value,
     exportObj: usesObjExport(imageType.value) && exportObj.value, // a stale check is never sent as true for a picture without the export
     beatColoring: beatColoring.value,
@@ -902,6 +926,35 @@ function onSubmit() {
       </div>
     </SettingsGroup>
 
+
+    <SettingsGroup
+      v-if="showGlowTrails"
+      id="glow-trails"
+      :title="groupTitle('glow-trails')"
+      :open="isOpen(openState, 'glow-trails')"
+      :problem="glowTrailsProblem"
+      @toggle="onToggle('glow-trails', $event)"
+    >
+      <div class="field">
+        <div class="field-head">
+          <label for="glow">Glow</label>
+          <InfoPopover label="glow" :text="glowHelp" />
+          <output class="slider-value" for="glow">{{ formatGlow(glow) }}</output>
+        </div>
+        <input id="glow" v-model.number="glow" type="range" :min="GLOW_RANGE.min" :max="GLOW_RANGE.max" :step="GLOW_RANGE.step" :disabled="busy" />
+        <small v-if="glowError" class="error">{{ glowError }}</small>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="trail">Trail length</label>
+          <InfoPopover label="trail length" :text="trailHelp" />
+          <output class="slider-value" for="trail">{{ formatTrail(trail) }}</output>
+        </div>
+        <input id="trail" v-model.number="trail" type="range" :min="TRAIL_RANGE.min" :max="TRAIL_RANGE.max" :step="TRAIL_RANGE.step" :disabled="busy" />
+        <small v-if="trailError" class="error">{{ trailError }}</small>
+      </div>
+    </SettingsGroup>
 
     <SettingsGroup
       v-if="showBackground"

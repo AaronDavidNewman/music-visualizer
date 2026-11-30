@@ -1,0 +1,25 @@
+﻿pass (a): glow=0, trail=0
+  identical contour: 60 frames
+  identical decay: 60 frames
+  identical decay-exp: 60 frames
+  identical polar-chords: 60 frames
+  identical energy-graphs: 60 frames
+  identical chromatic-decay: 60 frames
+  identical rhythm-circles: 60 frames
+  identical chromatic-wireframe: 60 frames
+  identical polychord: 60 frames
+  identical spirograph: 60 frames
+  identical contour+beat-coloring: 60 frames
+pass (b): defaults
+  identical contour: 60 frames
+  identical decay: 60 frames
+  identical decay-exp: 60 frames
+  identical polar-chords: 60 frames
+  identical energy-graphs: 60 frames
+  identical chromatic-decay: 60 frames
+  identical rhythm-circles: 60 frames
+  identical chromatic-wireframe: 60 frames
+  changed (expected) polychord
+  changed (expected) spirograph
+  identical contour+beat-coloring: 60 frames
+all as expected

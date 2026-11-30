@@ -63,16 +63,17 @@ Order of operations:
        multiplied by ``fade ** age``, the notes whose value is above 0.
     7. Draw each frame on its own (a few threads) - ``_frame()`` - all the curves in one ``LineCollection`` in their colors and
        widths on black: ``Pictures`` ``(height, width, 3)``, saved as ``frame_<index>.png``.
+    8. (feature 051, when the glow or the trail is above 0) draw the curves on a transparent canvas instead - ``_frame(...,
+       transparent=True)`` - ``LineLayer`` ``(height, width, 4)``, and lay each frame over the faded frames before it and add
+       the halo, in frame order - ``glow_trails.write_glow_frames()`` - ``Pictures`` ``(height, width, 3)``.
 """
 
 import math
 import numbers
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from .array_types import (
     ArrayLike,
@@ -81,6 +82,7 @@ from .array_types import (
     CurveExtents,
     CurveTurns,
     CurveWidths,
+    LineLayer,
     LoudestIndices,
     NoteStrengths,
     PeakPercents,
@@ -93,6 +95,7 @@ from .chromatic_decay import beat_distances
 from .background import BackgroundColor, background_or
 from .colormaps import COLORMAP_STEPS, check_beat, check_colormap, lookup_table
 from .frame_saving import SAVE_WORKERS
+from .glow_trails import NO_GLOW_TRAILS, GlowTrails, check_glow_trails, line_layer, write_glow_frames
 from .held_notes import hold_loudest
 
 RC = 5.0  # the radius of the big circle of a frame closer to the peak than to the bottom (RC - 1 for any other frame)
@@ -459,10 +462,19 @@ def pixels_per_unit(extent: float, width: int, height: int) -> float:
 
 
 def _frame(
-    curves: SpiroCurves, colors: ArrayLike, width: int, height: int, widths: ArrayLike | None = None, background: tuple[int, int, int] = BACKGROUND_COLOR
-) -> Pictures:
+    curves: SpiroCurves,
+    colors: ArrayLike,
+    width: int,
+    height: int,
+    widths: ArrayLike | None = None,
+    background: tuple[int, int, int] = BACKGROUND_COLOR,
+    transparent: bool = False,
+) -> Pictures | LineLayer:
     """One picture, a ``uint8`` array ``(height, width, 3)``: the curves in one ``LineCollection``, each in its color and its
     width, on black, the first curve first (so a later curve lies over an earlier one).
+
+    With ``transparent`` (feature 051, for the glow and the trail) the curves are drawn on a transparent canvas instead and
+    the result is a ``LineLayer`` ``(height, width, 4)``: the line colors and their coverage, 0 to 1.
 
     The figure is a matplotlib ``Figure`` (not a ``pyplot`` figure, so that several threads can draw at once) whose axes fill
     it and whose units are pixels with y pointing down; a width of ``w`` pixels is ``w * 72 / 100`` points. No curves is a black
@@ -490,7 +502,8 @@ def _frame(
     line_widths = np.full(len(paths), float(MIN_LINE_WIDTH)) if widths is None else np.asarray(widths, dtype=np.float64)
     if line_widths.shape != (len(paths),) or not np.isfinite(line_widths).all() or (line_widths <= 0).any():
         raise ValueError("The widths must be one number above 0 for each curve.")
-    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=tuple(c / 255 for c in background))  # black unless one was picked
+    face = (0.0, 0.0, 0.0, 0.0) if transparent else tuple(c / 255 for c in background)  # black unless one was picked
+    figure = Figure(figsize=(width / DPI, height / DPI), dpi=DPI, facecolor=face)
     canvas = FigureCanvasAgg(figure)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.set_xlim(0, width)
@@ -507,6 +520,8 @@ def _frame(
             )
         )
     canvas.draw()
+    if transparent:
+        return line_layer(np.asarray(canvas.buffer_rgba()), width, height, SIZE_MESSAGE)
     picture = np.asarray(canvas.buffer_rgba())[:, :, :3].copy()
     if picture.shape != (height, width, 3):
         raise ValueError(SIZE_MESSAGE)
@@ -642,6 +657,8 @@ def write_spirograph_frames(
     extra_notes: int = 0,
     beat: ArrayLike | None = None,
     background: BackgroundColor = None,
+    frame_rate: float | None = None,
+    glow_trails: GlowTrails = NO_GLOW_TRAILS,
 ) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame as ``frame_000000.png`` and up.
 
@@ -659,8 +676,14 @@ def write_spirograph_frames(
 
     ``background`` (feature 050) is the picked background color as (red, green, blue) from 0 to 255, or ``None`` (the
     default) for the type's own background (black); it replaces that one color and nothing else.
+
+    ``glow_trails`` (feature 051; the default, both 0, is the old picture) adds a halo and a fading trail
+    (``glow_trails.write_glow_frames``); ``frame_rate`` (frames a second) is needed for a trail.
     """
     settings = check_spirograph_settings(settings)
+    glow_trails = check_glow_trails(glow_trails)
+    if glow_trails.trail > 0 and frame_rate is None:
+        raise ValueError("A trail needs the frame rate.")
     colormap = check_colormap(colormap)
     width, height = _check_size(width, height)
     tracked_values, tracked_indices = tracked_notes(values, settings.notes, extra_notes)
@@ -670,13 +693,12 @@ def write_spirograph_frames(
     face = background_or(background, BACKGROUND_COLOR)
     directory.mkdir(parents=True, exist_ok=True)
 
-    def write(index: int) -> None:
+    def draw(index: int, transparent: bool) -> Pictures | LineLayer:
         curves, numbers_of_colors, line_widths = window_curves(
             tracked_values, tracked_indices, index, settings.history, scale, width, height, settings.fade, percents
         )
-        picture = _frame(curves, colors[numbers_of_colors], width, height, line_widths, face)
-        Image.fromarray(picture, "RGB").save(directory / f"frame_{index:06d}.png", compress_level=1)
+        return _frame(curves, colors[numbers_of_colors], width, height, line_widths, face, transparent)
 
-    with ThreadPoolExecutor(max_workers=SAVE_WORKERS) as pool:
-        for future in [pool.submit(write, index) for index in range(len(tracked_values))]:
-            future.result()  # raises the first error of a worker, if there was one
+    write_glow_frames(
+        lambda index: draw(index, False), lambda index: draw(index, True), len(tracked_values), directory, face, glow_trails, frame_rate, SAVE_WORKERS
+    )

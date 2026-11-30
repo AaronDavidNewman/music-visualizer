@@ -26,7 +26,8 @@ Order of operations:
     4. Check every setting before anything is written - ``write_frames()`` - colormap, threshold, image type, resolution,
        note count, interpolate, gaussian, note layout, decay rate and amounts, wave count, polar notes, the Polychord and
        Spirograph settings, extra notes (k, 0 to the number of notes of the picture), ``beat`` (``BeatPositions`` ``(frames,)`` or ``None``)
-       and the background (feature 050: ``None`` or one color; passed to every type but the contour).
+       the background (feature 050: ``None`` or one color; passed to every type but the contour) and the glow and trails
+       (feature 051: a ``GlowTrails``; passed to ``polychord`` and ``spirograph`` only, with the frame rate for the trail).
     5. Find the largest note value of the whole file - ``write_frames()`` - the ``peak`` that the threshold and the
        colors are measured against.
     6. Draw, by image type (each type's own steps are in its module and in the overview of ``image_types``):
@@ -57,6 +58,7 @@ import numpy as np
 
 from .array_types import ArrayLike, BeatPositions, HiddenMask, NoteStrengths, WindowRanges
 from .background import BackgroundColor, check_background_color
+from .glow_trails import NO_GLOW_TRAILS, GlowTrails, check_glow_trails
 from .colormaps import DEFAULT_COLORMAP, check_beat, check_colormap
 from .beat_wave import DEFAULT_WAVE_COUNT, check_wave_count
 from .decay import DEFAULT_DECAY_AMOUNTS, DEFAULT_DECAY_RATE, check_decay_amounts, check_decay_rate, circle_points, write_decay_frames
@@ -234,6 +236,8 @@ def write_frames(
     extra_notes: int = 0,
     export_obj: bool = False,
     background: BackgroundColor = None,
+    frame_rate: float | None = None,
+    glow_trails: GlowTrails = NO_GLOW_TRAILS,
 ) -> None:
     """Save one PNG per row of ``frames`` (averaged note values) as ``frame_000000.png`` and up.
 
@@ -278,6 +282,10 @@ def write_frames(
     background of every image type but ``contour``, which has none (its colors fill the whole picture) and ignores it:
     the colormap's middle color of ``decay``, ``decay-exp``, ``chromatic-decay``, ``polar-chords`` and ``rhythm-circles``,
     the black of ``chromatic-wireframe``, ``polychord`` and ``spirograph`` and the dark grey of ``energy-graphs``.
+
+    ``glow_trails`` (feature 051; a ``glow_trails.GlowTrails``, by default both 0, the old picture) gives the lines of
+    ``polychord`` and ``spirograph`` a soft halo and a fading trail; the other image types ignore it. ``frame_rate``
+    (frames a second) times the trail of ``spirograph`` (``polychord`` has its own in ``polychord``) and is needed for one.
 
     ``beat`` (feature 024; ``None`` or one number from 0 to 1 for each frame, the frame's place in the local energy
     peak, see ``local_peaks``) is used by ``contour`` (its beat wave, see ``wave_count``), ``decay``, ``decay-exp``,
@@ -403,6 +411,7 @@ def write_frames(
     extra_notes = _check_extra_notes(extra_notes, image_type, polar_notes, polychord_settings, spirograph_settings)
     export_obj = _check_export_obj(export_obj, image_type)
     background = check_background_color(background)
+    glow_trails = check_glow_trails(glow_trails)  # feature 051: used by polychord and spirograph only
     if beat is not None:
         # checked for every image type, used by contour, decay, decay-exp, polar-chords, chromatic-decay and
         # chromatic-wireframe
@@ -450,12 +459,12 @@ def write_frames(
             raise ValueError("Polychord needs the polychord data.")
         if polychord.tempos.shape != (len(frames),):
             raise ValueError(f"The polychord data has {polychord.tempos.size} tempos but {len(frames)} frames were given.")
-        write_polychord_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, background)
+        write_polychord_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, background, glow_trails)
         return
     # the spirograph curves of the loudest notes of the last frames, from the note values and the beat (the rest of the settings
     # above are checked and not used; there is no tempo or other measurement)
     if image_type == "spirograph":
-        write_spirograph_frames(frames, spirograph_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, beat, background)
+        write_spirograph_frames(frames, spirograph_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, beat, background, frame_rate, glow_trails)
         return
     # six notched rings turned by ``rhythm`` (the rest of the settings above are checked and not used)
     if image_type == "rhythm-circles":

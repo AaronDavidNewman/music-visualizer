@@ -243,6 +243,43 @@ export function formatBackground(value: string): string {
   return value === DEFAULT_BACKGROUND ? "default" : value.toLowerCase();
 }
 
+/** Glow and trails (feature 051): a soft halo round the lines (percent) and a fading trace of the frames before (seconds), for Spirograph and Polychord. On by default (the user's choice). */
+export const GLOW_RANGE = { min: 0, max: 100, step: 5 } as const;
+export const DEFAULT_GLOW = 50;
+export const TRAIL_RANGE = { min: 0, max: 4, step: 0.1 } as const;
+export const DEFAULT_TRAIL = 1;
+/** The pictures that have the glow and the trail. */
+export const GLOW_TRAIL_TYPES: readonly string[] = ["polychord", "spirograph"];
+const glowMessage = `The glow must be a number from ${GLOW_RANGE.min} to ${GLOW_RANGE.max}.`;
+const trailMessage = `The trail length must be a number of seconds from ${TRAIL_RANGE.min} to ${TRAIL_RANGE.max}.`;
+
+/** True when the picture has the Glow and Trail length settings. */
+export function hasGlowTrails(imageType: string): boolean {
+  return GLOW_TRAIL_TYPES.includes(imageType);
+}
+
+/** Returns an error message, or null when Glow is a number from 0 to 100 (the backend's rule and message). */
+export function validateGlow(value: string | number): string | null {
+  const n = parseNumber(value);
+  return Number.isFinite(n) && n >= GLOW_RANGE.min && n <= GLOW_RANGE.max ? null : glowMessage;
+}
+
+/** Returns an error message, or null when Trail length is a number of seconds from 0 to 4 (the backend's rule and message). */
+export function validateTrail(value: string | number): string | null {
+  const n = parseNumber(value);
+  return Number.isFinite(n) && n >= TRAIL_RANGE.min && n <= TRAIL_RANGE.max ? null : trailMessage;
+}
+
+/** The readout beside the slider and the summary item: "50%", or "off" at 0. */
+export function formatGlow(value: number): string {
+  return value === 0 ? "off" : `${value}%`;
+}
+
+/** The readout beside the slider and the summary item: "1 s", or "off" at 0. */
+export function formatTrail(value: number): string {
+  return value === 0 ? "off" : `${Number(value.toFixed(1))} s`;
+}
+
 /**
  * Whether the picture runs the points of Chromatic Decay (feature 035: Decay Exp for the 12 chromatic tones, with its own decay rate, a whole number of frames from 1 to 10)
  * and so has its settings: Chromatic Decay itself, and Chromatic Wireframe (feature 039), which draws the same points as a plot in three dimensions.

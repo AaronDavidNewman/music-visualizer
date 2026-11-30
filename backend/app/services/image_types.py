@@ -76,6 +76,8 @@ Pipeline overview:
                chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, spirograph) or dark grey
                (energy-graphs); the Background setting (feature 050, ``background.background_color()``) replaces it with
                the picked color. The contour has no background (its colors fill the whole picture) and ignores it.
+               Polychord and spirograph (feature 051, `glow_trails.write_glow_frames()`) can lay each picture over the
+               faded pictures before it (Trail length, seconds) and give the lines a soft halo (Glow, percent).
     SAVE     - each picture is written as ``frame_<index>.png`` (a few threads, ``frame_saving.SAVE_WORKERS``) and
                ``render.json`` records the frame rate; the job answers with the settings used and the address of the
                frames.

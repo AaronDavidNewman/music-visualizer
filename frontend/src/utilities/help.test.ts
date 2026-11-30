@@ -564,3 +564,17 @@ describe("the Background help (feature 050)", () => {
     }
   });
 });
+
+// ---- feature 051: glow and trails -------------------------------------------------------------------------------------
+import { glowHelp, trailHelp } from "./help";
+
+describe("the Glow and Trail length help (feature 051)", () => {
+  it("names the two pictures, the default, what 0 does and that the lines keep their colors", () => {
+    for (const text of ["0 to 100 percent (default 50)", "Only used by Spirograph and Polychord", "halo of its own color", "keep their colors", "0 turns it off", "old flat ones"]) {
+      expect(glowHelp).toContain(text);
+    }
+    for (const text of ["0 to 4 seconds (default 1)", "Only used by Spirograph and Polychord", "fades into the background", "whatever the frame rate", "0 turns it off"]) {
+      expect(trailHelp).toContain(text);
+    }
+  });
+});

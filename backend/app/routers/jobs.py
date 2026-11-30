@@ -8,7 +8,7 @@ These are the steps of ``create_job()``, the shared steps READ to SAVE of the pi
 Order of operations:
     1. Read and check every setting of the form - ``create_job()`` with the ``_parse_*`` functions (``_parse_extra_notes()``
        checks the Extra notes k against the number of notes of the picture; ``_parse_spirograph_settings()`` the three settings
-       of Spirograph) - a setting that is
+       of Spirograph; ``_parse_glow_trail()`` the Glow and the Trail length of feature 051) - a setting that is
        not sent takes its default and one that is wrong is refused (400) before the file is read.
     2. Save the upload - ``_save_upload()`` - into the audio folder, refused above the size limit.
     3. Read the file - ``note_analysis.read_wav()`` - two ``RawSamples`` ``(samples,)``; a file with no audio is
@@ -100,6 +100,7 @@ from ..services.local_peaks import (
 )
 from ..services.key_area import DEFAULT_KEY_HALF_LIFE, KEY_HALF_LIFE_MESSAGE, check_key_half_life
 from ..services.background import BACKGROUND_MESSAGE, DEFAULT_BACKGROUND, background_color, check_background
+from ..services.glow_trails import DEFAULT_GLOW, DEFAULT_TRAIL, GLOW_MESSAGE, TRAIL_MESSAGE, GlowTrails, check_glow, check_trail
 from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
 from ..services.tempo_votes import DEFAULT_VOTE_LIMIT, VOTE_LIMIT_MESSAGE, check_vote_limit
@@ -404,6 +405,19 @@ def _parse_background(text: str | None, sent: bool) -> str:
         raise HTTPException(status_code=400, detail=BACKGROUND_MESSAGE) from None
 
 
+def _parse_glow_trail(text: str | None, sent: bool, default: float, check: Callable[[object], float], message: str) -> float:
+    """The requested Glow (percent) or Trail length (seconds) of Spirograph and Polychord (feature 051). Not sent means
+    ``default`` (Glow 50, Trail 1: the user chose them on by default); anything sent must pass ``check`` (an empty text, a
+    word and ``nan`` are refused too), or the answer is a 400 with ``message`` before the file is read. Parsed and echoed
+    for every image type; only Spirograph and Polychord use them."""
+    if text is None and not sent:
+        return default
+    try:
+        return check(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=message) from None
+
+
 def _parse_wave_count(text: str | None, sent: bool) -> int:
     """The requested number of waves of the contour's beat wave. Not sent means the default; anything sent must be a
     whole number 2..10."""
@@ -533,6 +547,8 @@ def create_job(
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
     background: str | None = Form(None),
+    glow: str | None = Form(None),
+    trail: str | None = Form(None),
     decay_low: str | None = Form(None),
     decay_medium: str | None = Form(None),
     decay_high: str | None = Form(None),
@@ -562,6 +578,8 @@ def create_job(
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
     key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
     background_value = _parse_background(background, "background" in sent)
+    glow_value = _parse_glow_trail(glow, "glow" in sent, DEFAULT_GLOW, check_glow, GLOW_MESSAGE)
+    trail_value = _parse_glow_trail(trail, "trail" in sent, DEFAULT_TRAIL, check_trail, TRAIL_MESSAGE)
     extra_notes_value = _parse_extra_notes(
         extra_notes, "extra_notes" in sent, image_type_value, polar_notes_value, polychord_settings_value.notes, spirograph_settings_value.notes
     )
@@ -664,6 +682,8 @@ def create_job(
             extra_notes=extra_notes_value,
             export_obj=export_obj_value,
             background=background_color(background_value),  # None (each type's own) or the picked color; the contour ignores it
+            frame_rate=fps,
+            glow_trails=GlowTrails(glow_value, trail_value),  # used by polychord and spirograph only
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")
@@ -710,6 +730,8 @@ def create_job(
         "half_life": half_life_value,
         "key_half_life": key_half_life_value,
         "background": background_value,
+        "glow": glow_value,
+        "trail": trail_value,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

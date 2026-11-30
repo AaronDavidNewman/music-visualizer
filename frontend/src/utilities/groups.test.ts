@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { GROUPS, controlsIn, groupOf, groupTitle, groupsFor, isOpen, rowsOf, setOpen, toggle } from "./groups";
 import { IMAGE_TYPES } from "./validation";
 
@@ -7,6 +7,7 @@ const TYPES = IMAGE_TYPES.map((t) => t.value);
 // What each image type must show, written out here independently of the module under test (spec FR-003 to FR-009).
 const COMMON_TOP = ["window-size", "frame-rate", "colormap", "image-type"];
 const BACKGROUND = ["background"]; // feature 050: the last group of every picture but Contour
+const GLOW = ["glow", "trail"]; // feature 051: Spirograph and Polychord, before Background
 const BEAT = ["beat-coloring", "peak-distance"];
 const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046; not Rhythm Circles since the fourth round of feature 047)
 const EXPECTED: Record<string, string[]> = {
@@ -18,12 +19,12 @@ const EXPECTED: Record<string, string[]> = {
   "chromatic-decay": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "peak-distance", ...BACKGROUND],
   "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance", ...BACKGROUND], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance", ...BACKGROUND], // the controls of Chromatic Decay (feature 039)
-  polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...BACKGROUND], // feature 042
-  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "extra-notes", "peak-distance", ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
+  polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 042; feature 051: Glow and trails
+  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
 };
 
 describe("the groups", () => {
-  it("are the nineteen groups of the data model, with their titles and controls in order", () => {
+  it("are the twenty groups of the data model, with their titles and controls in order", () => {
     expect(GROUPS.map((g) => [g.id, g.title, [...g.controls]])).toEqual([
       ["analysis", "Analysis", ["window-size", "frame-rate"]],
       ["colormap", "Colormap", ["colormap"]],
@@ -44,6 +45,7 @@ describe("the groups", () => {
       ["local-peaks", "Local peaks", ["beat-coloring", "peak-distance"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
       ["image-smoothing", "Image smoothing", ["resolution", "interpolate", "gaussian"]],
+      ["glow-trails", "Glow and trails", ["glow", "trail"]],
       ["background", "Background", ["background"]],
     ]);
   });
@@ -67,6 +69,7 @@ describe("the groups shown for each image type", () => {
     if (type === "contour") want.push("local-peaks");
     if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "spirograph") want.push("concentric-peaks");
     if (type === "contour") want.push("image-smoothing");
+    if (type === "polychord" || type === "spirograph") want.push("glow-trails"); // feature 051
     if (type !== "contour") want.push("background"); // feature 050: last, for every picture but Contour
     expect(groupsFor(type)).toEqual(want);
   });
@@ -462,7 +465,7 @@ describe("the groups of Chromatic Wireframe (feature 039)", () => {
 
 describe("the groups of Polychord (feature 042)", () => {
   it("are Analysis, Colormap, Image type, Polychord, and Local peaks (no checkbox), in this order", () => {
-    expect(groupsFor("polychord")).toEqual(["analysis", "colormap", "image-type", "polychord", "held-notes", "concentric-peaks", "background"]);
+    expect(groupsFor("polychord")).toEqual(["analysis", "colormap", "image-type", "polychord", "held-notes", "concentric-peaks", "glow-trails", "background"]);
   });
 
   it("has the title Polychord and the four controls, in two rows of two", () => {
@@ -549,7 +552,7 @@ describe("the 3D export group (feature 045)", () => {
 
 describe("the groups of Spirograph (feature 046)", () => {
   it("are Analysis, Colormap, Image type, Spirograph, Held notes and Local peaks (Minimum distance only), in this order", () => {
-    expect(groupsFor("spirograph")).toEqual(["analysis", "colormap", "image-type", "spirograph", "held-notes", "concentric-peaks", "background"]);
+    expect(groupsFor("spirograph")).toEqual(["analysis", "colormap", "image-type", "spirograph", "held-notes", "concentric-peaks", "glow-trails", "background"]);
   });
 
   it("has the title Spirograph and the three controls, in a row of two and a row of one", () => {

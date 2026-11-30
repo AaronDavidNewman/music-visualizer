@@ -332,10 +332,10 @@ describe("the form is a list of titled groups (Story 1)", () => {
   });
 
   it("ties the open state and the problem flag of each of each of the nine groups (the Local peaks group is one of them for either id) to the form", () => {
-    expect((formSource.match(/<SettingsGroup\b/g) ?? []).length).toBe(10); // top, Colormap, Image type, the type's group, Held notes, 3D export, Note layout, Local peaks, Image smoothing, Background (feature 050)
-    expect((formSource.match(/:open="isOpen\(/g) ?? []).length).toBe(10);
-    expect((formSource.match(/:problem="/g) ?? []).length).toBe(10);
-    expect((formSource.match(/@toggle="/g) ?? []).length).toBe(10);
+    expect((formSource.match(/<SettingsGroup\b/g) ?? []).length).toBe(11); // top, Colormap, Image type, the type's group, Held notes, 3D export, Note layout, Local peaks, Image smoothing, Glow and trails (feature 051), Background (feature 050)
+    expect((formSource.match(/:open="isOpen\(/g) ?? []).length).toBe(11);
+    expect((formSource.match(/:problem="/g) ?? []).length).toBe(11);
+    expect((formSource.match(/@toggle="/g) ?? []).length).toBe(11);
   });
 
   it("collapses with the open state that the group reports, so that no value is touched by it", () => {
@@ -1034,6 +1034,7 @@ describe("the page for Polychord (feature 042)", () => {
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["glow-trails", "Glow and trails", ["glow", "trail"]], // feature 051
       ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
@@ -1204,6 +1205,7 @@ describe("the page for Spirograph (feature 046)", () => {
       ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
+      ["glow-trails", "Glow and trails", ["glow", "trail"]], // feature 051
       ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
@@ -1351,7 +1353,7 @@ describe("the page for Energy graphs (feature 048)", () => {
 });
 
 // ---- feature 050: the background color -------------------------------------------------------------------------------------
-import { backgroundHelp } from "../utilities/help";
+import { backgroundHelp, glowHelp, trailHelp } from "../utilities/help";
 
 describe("the Background group (feature 050)", () => {
   it("is the last group of every picture but Contour, with the Default background box ticked and no color fields", async () => {
@@ -1384,5 +1386,40 @@ describe("the Background group (feature 050)", () => {
     expect(formSource).toContain(':value="chooserColor"');
     expect(formSource).toContain('v-model.trim="backgroundText"');
     expect(formSource).toContain("backgroundText.value = (event.target as HTMLInputElement).value;");
+  });
+});
+
+describe("the Glow and trails group (feature 051)", () => {
+  it("is shown for Spirograph and Polychord, before Background, with Glow 50% and a 1 s trail", async () => {
+    for (const type of ["spirograph", "polychord"]) {
+      const html = await renderType(type);
+      const ids = groupsOf(html).map((g) => g.id);
+      expect(ids.slice(-2), type).toEqual(["glow-trails", "background"]);
+      expect(html.match(/<input id="glow"[^>]*>/)?.[0] ?? "", type).toContain('type="range"');
+      expect(html.match(/<input id="trail"[^>]*>/)?.[0] ?? "", type).toContain('type="range"');
+      expect(html, type).toContain(">50%</output>");
+      expect(html, type).toContain(">1 s</output>");
+      expect(html, type).toContain(glowHelp.slice(0, 40));
+      expect(html, type).toContain(trailHelp.slice(0, 40));
+    }
+  });
+
+  it("is hidden for every other picture", async () => {
+    for (const type of ["contour", "decay", "energy-graphs", "chromatic-wireframe", "rhythm-circles"]) {
+      const html = await renderType(type);
+      expect(groupsOf(html).map((g) => g.id), type).not.toContain("glow-trails");
+      expect(html, type).not.toContain('id="glow"');
+      expect(html, type).not.toContain('id="trail"');
+    }
+  });
+
+  it("sends both values, and a bad value blocks Create frames and flags the group only for the two pictures", () => {
+    expect(formSource).toContain("glow: glow.value,");
+    expect(formSource).toContain("trail: trail.value,");
+    expect(formSource).toContain("const glow = ref<number>(DEFAULT_GLOW);");
+    expect(formSource).toContain("const trail = ref<number>(DEFAULT_TRAIL);");
+    expect(formSource).toMatch(/!backgroundError\.value &&\s+!glowError\.value &&\s+!trailError\.value &&/);
+    expect(formSource).toContain("const glowError = computed(() => (glowTrailsApply.value ? validateGlow(glow.value) : null));");
+    expect(formSource).toContain("const glowTrailsProblem = computed(() => !!(glowError.value || trailError.value));");
   });
 });

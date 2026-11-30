@@ -49,6 +49,7 @@ PROCESSING_MODULES = {
     "services/resolution.py",
     "services/rhythm_circles.py",
     "services/spirograph.py",
+    "services/glow_trails.py",
     "services/tempo_votes.py",
     "services/tempo_finder.py",
     "services/trills.py",

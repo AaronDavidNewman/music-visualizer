@@ -28,6 +28,9 @@ import {
   isEnergyType,
   hasBackground,
   formatBackground,
+  hasGlowTrails,
+  formatGlow,
+  formatTrail,
   isSpirographType,
   formatWaveCount,
   formatBeatColoring,
@@ -115,6 +118,8 @@ async function onSubmit(chosen: File, settings: JobSettings) {
             <li v-if="isEnergyType(result.image_type)">Decay half-life: {{ formatHalfLife(result.half_life) }}</li>
             <li v-if="isEnergyType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>
             <li v-if="hasBackground(result.image_type)">Background: {{ formatBackground(result.background) }}</li>
+            <li v-if="hasGlowTrails(result.image_type)">Glow: {{ formatGlow(result.glow) }}</li>
+            <li v-if="hasGlowTrails(result.image_type)">Trail: {{ formatTrail(result.trail) }}</li>
             <li v-if="usesHeldNotes(result.image_type)">Extra notes (k): {{ formatExtraNotes(result.extra_notes) }}</li>
             <li v-if="usesObjExport(result.image_type)">3D export: {{ formatExportObj(result.export_obj) }}</li>
             <li v-if="noteLayoutApplies(result.image_type)">Note layout: {{ noteLayoutLabel(result.note_layout) }}</li>

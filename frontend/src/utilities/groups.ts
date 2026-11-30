@@ -1,4 +1,4 @@
-import { beatColoringApplies, gridSettingsApply, hasBackground, isChromaticType, isEnergyType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
+import { beatColoringApplies, gridSettingsApply, hasBackground, hasGlowTrails, isChromaticType, isEnergyType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
 
 /**
  * The groups of the settings form (feature 020): which groups there are, what is in each, which are shown for an image type, and
@@ -48,6 +48,8 @@ export const GROUPS: readonly GroupDefinition[] = [
   // the same two settings for Decay (feature 027) and the pictures after it: the beat always charges them, so no checkbox (the id is from Concentric, feature 025, the first picture that had it)
   { id: "concentric-peaks", title: "Local peaks", controls: ["peak-distance"] },
   { id: "image-smoothing", title: "Image smoothing", controls: ["resolution", "interpolate", "gaussian"] },
+  // the glow and trail (feature 051) of Spirograph and Polychord: a group of its own, before Background
+  { id: "glow-trails", title: "Glow and trails", controls: ["glow", "trail"] },
   // the background color (feature 050) of every picture but Contour (whose colors fill the whole picture): a group of its own, last
   { id: "background", title: "Background", controls: ["background"] },
 ];
@@ -81,6 +83,7 @@ export function groupsFor(imageType: string): string[] {
   if (beatColoringApplies(imageType)) ids.push("local-peaks");
   if (isRingsType(imageType) || isPolarType(imageType) || isChromaticType(imageType) || isRhythmType(imageType) || isPolychordType(imageType) || isSpirographType(imageType)) ids.push("concentric-peaks");
   if (gridSettingsApply(imageType)) ids.push("image-smoothing");
+  if (hasGlowTrails(imageType)) ids.push("glow-trails"); // feature 051: Spirograph and Polychord, before Background
   if (hasBackground(imageType)) ids.push("background"); // feature 050: last, for every picture but Contour
   return ids;
 }

@@ -76,7 +76,9 @@ def test_spirograph_with_no_other_field_makes_frames_and_reports_the_defaults(cl
     first = picture(client, job, 0)
     assert first.shape == (HEIGHT, WIDTH, 3)
     assert any(picture(client, job, i).any() for i in range(job["frame_count"]))  # the tone is drawn
-    assert not first[:5].any()  # on black
+    assert (job["glow"], job["trail"]) == (50.0, 1.0)  # feature 051: on by default
+    plain = spiro(client, pulse_wav(seconds=3.0), glow="0", trail="0").json()
+    assert not picture(client, plain, 0)[:5].any()  # on black (the halo of the defaults can reach the edge)
 
 
 def test_the_response_has_the_same_keys_for_every_type_and_the_two_new_ones_are_in_all_of_them(client):
