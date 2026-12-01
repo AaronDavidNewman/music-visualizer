@@ -108,5 +108,8 @@ export const spirographNotesHelp =
 export const spirographFadeHelp =
   "0.4 to 0.85 (default 0.7). Only used by Spirograph. How fast the history fades: the values of a frame in the history are multiplied by this number once for every frame it is older than the frame being drawn, so an older curve is smaller, with narrower loops and a color lower in the colormap. The frame being drawn keeps its full size, so it stands out. A curve never gets smaller than half of the smallest side of the picture across. A low number leaves little of the older frames; a high one keeps them nearly as strong.";
 
+export const spirographLoudInsideHelp =
+  "Off by default. Only used by Spirograph. Off, a louder note draws a bigger curve. On, this is turned round: the quietest curves fill the picture and the louder a note the smaller its curve, down to half of the smallest side of the picture across. The figure is then always nearly full size, with a ring of quiet curves at the edge, and the older (faded) curves spread out toward the edge like ripples. The shapes and colors do not change.";
+
 export const spirographHistoryHelp =
   "5 to 12 frames (default 8). Only used by Spirograph. How many frames of notes each picture draws: the frame itself and the ones before it, the oldest first and the newest on top. A longer history keeps a note on the screen for longer and makes the picture change more gradually from frame to frame. It is counted in frames, so at a higher frame rate the same history covers less time.";

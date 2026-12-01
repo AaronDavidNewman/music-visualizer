@@ -19,6 +19,7 @@ import {
   polychordNotesHelp,
   polychordRotationHelp,
   spirographFadeHelp,
+  spirographLoudInsideHelp,
   spirographHistoryHelp,
   spirographNotesHelp,
   thresholdHelp,
@@ -1202,7 +1203,7 @@ describe("the page for Spirograph (feature 046)", () => {
       ["analysis", "Analysis", TOP],
       ["colormap", "Colormap", ["colormap"]],
       ["image-type", "Image type", ["image-type"]],
-      ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
+      ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
       ["glow-trails", "Glow and trails", ["glow", "trail"]], // feature 051
@@ -1241,6 +1242,15 @@ describe("the page for Spirograph (feature 046)", () => {
     expect(html).toMatch(/<label[^>]*for="spirograph-fade"[^>]*>History fade<\/label>/);
     expect(html).toMatch(/<output[^>]*for="spirograph-fade"[^>]*>0.7 per frame<\/output>/);
     expect(html.indexOf('id="spirograph-history"')).toBeLessThan(html.indexOf('id="spirograph-fade"'));
+    // Loud notes inside: a check box after the fade, off by default, read "outside"
+    const inside = tag("spirograph-loud-inside");
+    expect(inside).toContain('type="checkbox"');
+    expect(inside).not.toContain("checked");
+    expect(html).toMatch(/<label[^>]*for="spirograph-loud-inside"[^>]*>Loud notes inside<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="spirograph-loud-inside"[^>]*>outside<\/output>/);
+    expect(html).toContain(spirographLoudInsideHelp);
+    expect(html.indexOf('id="spirograph-fade"')).toBeLessThan(html.indexOf('id="spirograph-loud-inside"'));
+    expect(formSource).toContain("spirographLoudInside: spirographLoudInside.value");
   });
 
   it("has none of the controls of the other types and no Beat coloring, Note layout, 3D export or Image smoothing", async () => {

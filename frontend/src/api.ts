@@ -39,6 +39,8 @@ export interface JobResult {
   spirograph_notes: number;
   spirograph_history: number;
   spirograph_fade: number;
+  /** Spirograph: Loud notes inside (the size rule turned round); echoed for every picture. */
+  spirograph_loud_inside: boolean;
   /** Rhythm Circles: the most votes a tempo can have, 1 to 100 (feature 047); sent and echoed for every picture. */
   vote_limit: number;
   /** Energy graphs: the decay half-life of the recent notes in seconds, 0.25 to 10 (feature 048); sent and echoed for every picture. */
@@ -102,6 +104,8 @@ export interface JobSettings {
   spirographNotes: number;
   spirographHistory: number;
   spirographFade: number;
+  /** Spirograph: Loud notes inside on (the loudest curves smallest) or off (the default: the loudest biggest). */
+  spirographLoudInside: boolean;
   /** Rhythm Circles (feature 047): the vote limit, 1 to 100. */
   voteLimit: number;
   /** Energy graphs (feature 048): the decay half-life in seconds, 0.25 to 10 in steps of 0.25. */
@@ -149,6 +153,7 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("spirograph_notes", String(settings.spirographNotes));
   body.append("spirograph_history", String(settings.spirographHistory));
   body.append("spirograph_fade", String(settings.spirographFade));
+  body.append("spirograph_loud_inside", String(settings.spirographLoudInside));
   body.append("vote_limit", String(settings.voteLimit));
   body.append("half_life", String(settings.halfLife));
   body.append("key_half_life", String(settings.keyHalfLife));

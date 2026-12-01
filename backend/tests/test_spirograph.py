@@ -528,6 +528,29 @@ def test_a_step_uses_the_value_and_the_index_of_its_own_entry_and_place_in_the_o
     assert k == len(curves)
 
 
+def test_loud_notes_inside_turns_the_size_round_and_keeps_the_shapes_and_colors():
+    values, indices = window_inputs()
+    frame, history, scale, fade = 20, 6, 12.5, 0.6
+    full, smallest = sp.full_radius(W, H), sp.smallest_radius(W, H)
+    out, out_numbers, out_widths = sp.window_curves(values, indices, frame, history, scale, W, H, fade)
+    inside, numbers, widths = sp.window_curves(values, indices, frame, history, scale, W, H, fade, loud_inside=True)
+    assert np.array_equal(numbers, out_numbers) and np.array_equal(widths, out_widths)
+    r_out, r_in = radii(out), radii(inside)
+    assert np.allclose((r_out - smallest) / (full - smallest), (full - r_in) / (full - smallest), atol=1e-3)  # the same share, turned round
+    assert (r_in >= smallest - 1e-3).all() and (r_in <= full + 1e-3).all()
+    assert np.argmax(r_out) == np.argmin(r_in)  # the biggest curve becomes the smallest
+    centered = lambda curves, r: (curves - [W / 2, H / 2]) / r[:, None, None]
+    assert np.allclose(centered(out, r_out), centered(inside, r_in), atol=1e-9)  # each curve keeps its shape
+
+
+def test_loud_notes_inside_is_a_bool_in_the_settings():
+    assert sp.SpirographSettings(8, 8).loud_inside is False
+    assert sp.check_spirograph_settings(sp.SpirographSettings(8, 8, 0.7, np.bool_(True))).loud_inside is True
+    for bad in (1, "true", None):
+        with pytest.raises(ValueError, match="Loud notes inside"):
+            sp.check_spirograph_settings(sp.SpirographSettings(8, 8, 0.7, bad))
+
+
 def test_consecutive_windows_share_all_but_one_entry_and_each_shared_entry_is_one_fade_smaller():
     values, indices = window_inputs()
     fade, scale = 0.5, 10.0

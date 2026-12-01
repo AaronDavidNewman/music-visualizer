@@ -449,6 +449,14 @@ export const DEFAULT_SPIROGRAPH_HISTORY = 8;
 export const SPIROGRAPH_FADE_RANGE = { min: 0.4, max: 0.85, step: 0.05 } as const;
 export const DEFAULT_SPIROGRAPH_FADE = 0.7;
 
+/** Loud notes inside of Spirograph: off (the default) draws a louder note bigger; on turns the size round, so the quietest curve fills the picture and the loudest is drawn smallest. */
+export const DEFAULT_SPIROGRAPH_LOUD_INSIDE = false;
+
+/** The readout beside the check box and the summary item: where the loud notes go. */
+export function formatSpirographLoudInside(value: boolean): string {
+  return value ? "inside" : "outside";
+}
+
 const spirographNotesMessage = `The number of spirograph notes must be a whole number from ${SPIROGRAPH_NOTES_RANGE.min} to ${SPIROGRAPH_NOTES_RANGE.max}.`;
 const spirographFadeMessage = `The history fade must be a number from ${SPIROGRAPH_FADE_RANGE.min} to ${SPIROGRAPH_FADE_RANGE.max}.`;
 const spirographHistoryMessage = `The history length must be a whole number from ${SPIROGRAPH_HISTORY_RANGE.min} to ${SPIROGRAPH_HISTORY_RANGE.max}.`;

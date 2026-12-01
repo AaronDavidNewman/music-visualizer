@@ -32,7 +32,7 @@ export const GROUPS: readonly GroupDefinition[] = [
   // Polychord (feature 042): the links in a figure, the fewest and the most copies of it, and how fast the picture turns
   { id: "polychord", title: "Polychord", controls: ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"] },
   // Spirograph (feature 046): the notes tracked in each frame, the history of frames in a picture and how fast it fades; the beat sets the turns and the big circle, so the Local peaks group (Minimum distance) follows
-  { id: "spirograph", title: "Spirograph", controls: ["spirograph-notes", "spirograph-history", "spirograph-fade"] },
+  { id: "spirograph", title: "Spirograph", controls: ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"] },
   // Rhythm Circles (feature 047): the Vote limit of the tempos voted from the starts of the notes; Local peaks (Minimum distance) follows (no Held notes: the starts do not come from the loudest notes since the fourth round)
   { id: "rhythm-circles", title: "Rhythm Circles", controls: ["vote-limit"] },
   // Energy graphs (feature 048): the Decay half-life of the recent notes, and (feature 049) the Key half-life of the key votes, in seconds

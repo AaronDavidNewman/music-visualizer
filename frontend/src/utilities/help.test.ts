@@ -15,6 +15,7 @@ import {
   polychordNotesHelp,
   polychordRotationHelp,
   spirographFadeHelp,
+  spirographLoudInsideHelp,
   spirographHistoryHelp,
   spirographNotesHelp,
   waveCountHelp,
@@ -488,6 +489,10 @@ describe("the Spirograph help (feature 046)", () => {
 
   it("explains the history fade: 0.4 to 0.85, default 0.7, multiplied once for every frame older, the newest keeps its size", () => {
     for (const piece of ["0.4 to 0.85", "default 0.7", "Only used by Spirograph", "once for every frame", "keeps its full size"]) expect(spirographFadeHelp).toContain(piece);
+  });
+
+  it("explains Loud notes inside: off by default, the quietest curves fill the picture, the shapes and colors stay", () => {
+    for (const piece of ["Off by default", "Only used by Spirograph", "quietest curves fill the picture", "shapes and colors do not change"]) expect(spirographLoudInsideHelp).toContain(piece);
   });
 
   it("is in the image type help, after Polychord, with the rolling circle, the colors, the history and the black background", () => {

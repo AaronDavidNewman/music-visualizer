@@ -23,6 +23,7 @@ const SETTINGS: JobSettings = {
   spirographNotes: 10,
   spirographHistory: 6,
   spirographFade: 0.6,
+  spirographLoudInside: true,
   voteLimit: 35,
   halfLife: 3.25,
   keyHalfLife: 24,
@@ -77,6 +78,7 @@ describe("the request that submitJob sends", () => {
       spirograph_notes: "10",
       spirograph_history: "6",
       spirograph_fade: "0.6",
+      spirograph_loud_inside: "true",
       vote_limit: "35",
       half_life: "3.25",
       key_half_life: "24",
@@ -333,5 +335,10 @@ describe("the request for Spirograph (feature 046)", () => {
     expect(fields.spirograph_notes).toBe("10");
     expect(fields.spirograph_history).toBe("6");
     expect(fields.spirograph_fade).toBe("0.6");
+  });
+
+  it("sends Loud notes inside as true or false", async () => {
+    expect((await posted({ ...SETTINGS, spirographLoudInside: true })).spirograph_loud_inside).toBe("true");
+    expect((await posted({ ...SETTINGS, spirographLoudInside: false })).spirograph_loud_inside).toBe("false");
   });
 });

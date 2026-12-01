@@ -29,7 +29,9 @@ fits, so ``ext * scale`` is how much of the room a curve would fill. Every curve
 full size**: its farthest point is ``R_min + (R_max - R_min) * ext * scale / R_max`` pixels from the center, ``R_max`` being the
 room from the center to the nearer edge (less the margin and the widest line, ``full_radius()``) and ``R_min`` a quarter of the
 smallest side of the picture, so the smallest curve is always half of the smallest side across and the loudest of the file
-fills the picture (``window_curves()``). The pattern is centered and round. The background is black.
+fills the picture (``window_curves()``). The *Loud notes inside* setting turns this round: the farthest point is
+``R_max - (R_max - R_min) * ext * scale / R_max``, so the quietest curves fill the picture, the loudest are drawn smallest, and
+the older (faded) entries spread out toward the edge. The pattern is centered and round. The background is black.
 
 **The line.** The line of a curve is ``entry_line_width(age, history)`` pixels wide: 3 (``MAX_LINE_WIDTH``, whatever the history
 length) for the picture's own frame and at most 2 for every older entry, falling in equal steps with the age from 2 at age 1 to 1
@@ -57,7 +59,8 @@ Order of operations:
        curve from the center in units (with the ``rc`` of its frame), and the pixels a unit is when that curve fills the room
        (``full_radius()``).
     6. For each frame make the curves of its window - ``window_curves()`` (with ``spiro_curves()`` and ``color_numbers()``) -
-       ``SpiroCurves`` ``(curves, 1000, 2)`` in pixels (each sized between half and the whole of the full size, its turns and
+       ``SpiroCurves`` ``(curves, 1000, 2)`` in pixels (each sized between half and the whole of the full size, louder bigger,
+       or louder smaller with Loud notes inside, its turns and
        ``rc`` from its own entry's ``PeakPercents``), ``ColorNumbers`` ``(curves,)`` and ``CurveWidths`` ``(curves,)`` (5 for
        the newest entry, 4 down to 1 pixel for the older): the last History length entries, oldest first, each entry's values
        multiplied by ``fade ** age``, the notes whose value is above 0.
@@ -127,6 +130,7 @@ EPSILON = 1e-9  # keeps floor(12 * (m / 12)) from falling to m - 1 by rounding
 NOTES_MESSAGE = f"The number of spirograph notes must be a whole number from {MIN_NOTES} to {MAX_NOTES}."
 HISTORY_MESSAGE = f"The history length must be a whole number from {MIN_HISTORY} to {MAX_HISTORY}."
 FADE_MESSAGE = f"The history fade must be a number from {MIN_FADE} to {MAX_FADE}."
+LOUD_INSIDE_MESSAGE = "Loud notes inside must be true or false."
 VALUES_MESSAGE = f"The note values must be a (frames, 88) array of numbers from 0 up, with at least {NOTE_COLUMNS} columns."
 SIZE_MESSAGE = "The picture size must be two whole numbers, large enough for the curves."
 CURVE_MESSAGE = f"The values must be numbers from 0 to 1 and the indices whole numbers from 0 to {NOTE_COLUMNS - 1}, one index for each value."
@@ -142,11 +146,14 @@ class SpirographSettings:
         ``history``: the number of history entries (frames) in a picture, a whole number from 5 to 12.
         ``fade``: the History fade, a number from 0.4 to 0.85: the values of a history entry are multiplied by this for each
             frame the entry is older than the picture's own frame, so the newest entry is the most prominent.
+        ``loud_inside``: the Loud notes inside setting (``False``, the default, is the original look): ``True`` turns the size
+            rule round, so the quietest curve fills the room and the loudest of the file is drawn smallest (see ``window_curves()``).
     """
 
     notes: int
     history: int
     fade: float = DEFAULT_FADE
+    loud_inside: bool = False
 
 
 DEFAULT_SPIROGRAPH_SETTINGS = SpirographSettings(DEFAULT_NOTES, DEFAULT_HISTORY, DEFAULT_FADE)
@@ -192,12 +199,18 @@ def check_spirograph_fade(value: object) -> float:
 
 
 def check_spirograph_settings(settings: object) -> SpirographSettings:
-    """Return ``settings`` with its values checked (the whole numbers as ``int``, the fade as ``float``) when it is a
-    :class:`SpirographSettings` whose number of notes, history length and history fade are allowed."""
+    """Return ``settings`` with its values checked (the whole numbers as ``int``, the fade as ``float``, Loud notes inside as
+    ``bool``) when it is a :class:`SpirographSettings` whose number of notes, history length and history fade are allowed and
+    whose Loud notes inside is a bool."""
     if not isinstance(settings, SpirographSettings):
         raise ValueError("The Spirograph settings must be a SpirographSettings.")
+    if not isinstance(settings.loud_inside, (bool, np.bool_)):
+        raise ValueError(LOUD_INSIDE_MESSAGE)
     return SpirographSettings(
-        check_spirograph_notes(settings.notes), check_spirograph_history(settings.history), check_spirograph_fade(settings.fade)
+        check_spirograph_notes(settings.notes),
+        check_spirograph_history(settings.history),
+        check_spirograph_fade(settings.fade),
+        bool(settings.loud_inside),
     )
 
 
@@ -584,6 +597,7 @@ def window_curves(
     height: int,
     fade: float = DEFAULT_FADE,
     percents: ArrayLike | None = None,
+    loud_inside: bool = False,
 ) -> tuple[SpiroCurves, ColorNumbers, CurveWidths]:
     """The curves of the picture of one frame, in pixels, with their color numbers.
 
@@ -603,7 +617,9 @@ def window_curves(
     the pixels a unit is when the largest curve of the file fills the room (``pixels_per_unit()``), ``share = min(1, ext *
     scale / full_radius)`` is how much of the room it would fill, and the curve is drawn so that its farthest point is
     ``smallest_radius + (full_radius - smallest_radius) * share`` pixels from the center: never under half of the smallest side
-    across, the loudest curve of the file the whole room. The shape is the formula's, only its size is set this way. A point of
+    across, the loudest curve of the file the whole room. With ``loud_inside`` the rule is turned round: the farthest point is
+    ``full_radius - (full_radius - smallest_radius) * share``, so the quietest curve fills the room, the loudest of the file
+    reaches only ``smallest_radius``, and an entry's curves grow toward the edge as it ages and fades. The shape is the formula's, only its size is set this way. A point of
     the formula ``(X, Y)`` of such a curve is at the pixel ``(width / 2 + k X, height / 2 - k Y)`` with ``k = radius / ext``.
 
     **Line.** The width of the line of a curve is ``entry_line_width(age, history)`` of its entry.
@@ -639,7 +655,8 @@ def window_curves(
     extents = _extents(shown_values, shown_indices, shown_percents)  # > 0: the farthest point
     full, smallest = full_radius(width, height), smallest_radius(width, height)
     share = np.minimum(1.0, extents * scale / full)
-    sizes = (smallest + (full - smallest) * share) / extents  # pixels a unit for each curve
+    radii = full - (full - smallest) * share if loud_inside else smallest + (full - smallest) * share  # the farthest point, pixels
+    sizes = radii / extents  # pixels a unit for each curve
     pixels = np.empty_like(curves)
     pixels[..., 0] = width / 2 + sizes[:, None] * curves[..., 0]
     pixels[..., 1] = height / 2 - sizes[:, None] * curves[..., 1]
@@ -695,7 +712,7 @@ def write_spirograph_frames(
 
     def draw(index: int, transparent: bool) -> Pictures | LineLayer:
         curves, numbers_of_colors, line_widths = window_curves(
-            tracked_values, tracked_indices, index, settings.history, scale, width, height, settings.fade, percents
+            tracked_values, tracked_indices, index, settings.history, scale, width, height, settings.fade, percents, settings.loud_inside
         )
         return _frame(curves, colors[numbers_of_colors], width, height, line_widths, face, transparent)
 

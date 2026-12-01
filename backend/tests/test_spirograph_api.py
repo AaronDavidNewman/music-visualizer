@@ -146,6 +146,39 @@ def test_the_two_settings_make_different_pictures(client):
     assert served_bytes(client, spiro(client, audio, spirograph_history="12").json()) != base
 
 
+LOUD_INSIDE_MESSAGE = "Loud notes inside must be true or false."
+
+
+def test_loud_notes_inside_is_off_by_default_and_on_or_off_when_sent(client):
+    assert spiro(client, tiny()).json()["spirograph_loud_inside"] is False
+    for value, expected in (("true", True), ("1", True), (" TRUE ", True), ("false", False), ("0", False)):
+        r = spiro(client, tiny(), spirograph_loud_inside=value)
+        assert r.status_code == 200, r.text
+        assert r.json()["spirograph_loud_inside"] is expected
+
+
+@pytest.mark.parametrize("value", ["", "yes", "2", "on", "nan"])
+def test_any_other_loud_notes_inside_is_refused_before_the_file_is_read(client, value):
+    r = client.post("/api/jobs", data={"window_size": "4096", "frame_rate": "10", "image_type": TYPE, "spirograph_loud_inside": value})
+    assert r.status_code == 400 and r.json()["detail"] == LOUD_INSIDE_MESSAGE
+    assert leftovers() == []
+
+
+def test_loud_notes_inside_makes_different_pictures_and_off_is_the_old_picture(client):
+    audio = pulse_wav(seconds=3.0)
+    base = served_bytes(client, spiro(client, audio).json())
+    assert served_bytes(client, spiro(client, audio, spirograph_loud_inside="false").json()) == base
+    assert served_bytes(client, spiro(client, audio, spirograph_loud_inside="true").json()) != base
+
+
+def test_loud_notes_inside_sent_with_another_type_has_no_effect(client):
+    audio = tiny()
+    plain = post(client, audio, image_type="polychord").json()
+    sent = post(client, audio, image_type="polychord", spirograph_loud_inside="true")
+    assert sent.status_code == 200 and sent.json()["spirograph_loud_inside"] is True
+    assert served_bytes(client, sent.json()) == served_bytes(client, plain)
+
+
 @pytest.mark.parametrize(
     "fields, message",
     [

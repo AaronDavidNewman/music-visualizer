@@ -21,6 +21,8 @@ import {
   POLYCHORD_NOTES_RANGE,
   POLYCHORD_ROTATION_RANGE,
   DEFAULT_SPIROGRAPH_FADE,
+  DEFAULT_SPIROGRAPH_LOUD_INSIDE,
+  formatSpirographLoudInside,
   DEFAULT_VOTE_LIMIT,
   DEFAULT_HALF_LIFE,
   HALF_LIFE_RANGE,
@@ -146,6 +148,7 @@ import {
   polychordNotesHelp,
   polychordRotationHelp,
   spirographFadeHelp,
+  spirographLoudInsideHelp,
   voteLimitHelp,
   halfLifeHelp,
   keyHalfLifeHelp,
@@ -196,6 +199,7 @@ const polychordRotation = ref<number>(DEFAULT_POLYCHORD_ROTATION);
 const spirographNotes = ref<number>(DEFAULT_SPIROGRAPH_NOTES);
 const spirographHistory = ref<number>(DEFAULT_SPIROGRAPH_HISTORY);
 const spirographFade = ref<number>(DEFAULT_SPIROGRAPH_FADE);
+const spirographLoudInside = ref<boolean>(DEFAULT_SPIROGRAPH_LOUD_INSIDE); // the size rule of Spirograph turned round: the loudest curves smallest
 const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT); // the most votes of a tempo of Rhythm Circles (feature 047)
 const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
 const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE); // the half-life of the key votes of Energy graphs, in seconds (feature 049)
@@ -362,6 +366,7 @@ function onSubmit() {
     spirographNotes: spirographNotes.value,
     spirographHistory: spirographHistory.value,
     spirographFade: spirographFade.value,
+    spirographLoudInside: spirographLoudInside.value,
     voteLimit: voteLimit.value,
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
@@ -631,6 +636,14 @@ function onSubmit() {
           :disabled="busy"
         />
         <small v-if="spirographFadeError" class="error">{{ spirographFadeError }}</small>
+      </div>
+      <div v-if="inTypeGroup('spirograph-loud-inside')" class="field">
+        <div class="field-head">
+          <label for="spirograph-loud-inside">Loud notes inside</label>
+          <InfoPopover label="loud notes inside" :text="spirographLoudInsideHelp" />
+          <output class="slider-value" for="spirograph-loud-inside">{{ formatSpirographLoudInside(spirographLoudInside) }}</output>
+        </div>
+        <input id="spirograph-loud-inside" v-model="spirographLoudInside" type="checkbox" :disabled="busy" />
       </div>
 
       <div v-if="inTypeGroup('vote-limit')" class="field">

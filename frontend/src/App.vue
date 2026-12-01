@@ -17,6 +17,7 @@ import {
   formatPolychordNotes,
   formatPolychordRotation,
   formatSpirographFade,
+  formatSpirographLoudInside,
   formatVoteLimit,
   formatHalfLife,
   formatKeyHalfLife,
@@ -114,6 +115,7 @@ async function onSubmit(chosen: File, settings: JobSettings) {
             <li v-if="isSpirographType(result.image_type)">Number of notes: {{ formatSpirographNotes(result.spirograph_notes) }}</li>
             <li v-if="isSpirographType(result.image_type)">History length: {{ formatSpirographHistory(result.spirograph_history) }}</li>
             <li v-if="isSpirographType(result.image_type)">History fade: {{ formatSpirographFade(result.spirograph_fade) }}</li>
+            <li v-if="isSpirographType(result.image_type)">Loud notes: {{ formatSpirographLoudInside(result.spirograph_loud_inside) }}</li>
             <li v-if="isRhythmType(result.image_type)">Vote limit: {{ formatVoteLimit(result.vote_limit) }}</li>
             <li v-if="isEnergyType(result.image_type)">Decay half-life: {{ formatHalfLife(result.half_life) }}</li>
             <li v-if="isEnergyType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>

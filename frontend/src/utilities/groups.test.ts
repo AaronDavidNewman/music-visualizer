@@ -20,7 +20,7 @@ const EXPECTED: Record<string, string[]> = {
   "rhythm-circles": [...COMMON_TOP, "vote-limit", "peak-distance", ...BACKGROUND], // feature 047: the Vote limit and Minimum distance of the peaks; the data is not smoothed
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance", ...BACKGROUND], // the controls of Chromatic Decay (feature 039)
   polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 042; feature 051: Glow and trails
-  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
+  spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
 };
 
 describe("the groups", () => {
@@ -36,7 +36,7 @@ describe("the groups", () => {
       ["chromatic-decay", "Chromatic Decay", ["threshold", "chromatic-decay-rate"]],
       ["chromatic-wireframe", "Chromatic Wireframe", ["threshold", "chromatic-decay-rate"]],
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
-      ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade"]],
+      ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"]],
       ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
       ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
       ["held-notes", "Held notes", ["extra-notes"]],
@@ -557,12 +557,12 @@ describe("the groups of Spirograph (feature 046)", () => {
 
   it("has the title Spirograph and the three controls, in a row of two and a row of one", () => {
     expect(groupTitle("spirograph")).toBe("Spirograph");
-    expect([...controlsIn("spirograph")]).toEqual(["spirograph-notes", "spirograph-history", "spirograph-fade"]);
-    expect(rowsOf(controlsIn("spirograph").length)).toEqual([2, 1]);
+    expect([...controlsIn("spirograph")]).toEqual(["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"]);
+    expect(rowsOf(controlsIn("spirograph").length)).toEqual([2, 2]); // Loud notes inside fills the second row
   });
 
   it("puts each control in its group (Minimum distance in Local peaks) and shows none of the other types' controls", () => {
-    for (const control of ["spirograph-notes", "spirograph-history", "spirograph-fade"]) expect(groupOf(control, "spirograph"), control).toBe("spirograph");
+    for (const control of ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"]) expect(groupOf(control, "spirograph"), control).toBe("spirograph");
     expect(groupOf("extra-notes", "spirograph")).toBe("held-notes");
     expect(groupOf("peak-distance", "spirograph")).toBe("concentric-peaks");
     for (const control of ["beat-coloring", "threshold", "note-layout", "export-obj", "resolution", "polychord-notes"]) {

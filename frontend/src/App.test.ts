@@ -293,6 +293,8 @@ describe("the result summary for Spirograph (feature 046)", () => {
     expect(line("History length:")).toContain("formatSpirographHistory(result.spirograph_history)");
     expect(line("History fade:")).toContain("isSpirographType(result.image_type)");
     expect(line("History fade:")).toContain("formatSpirographFade(result.spirograph_fade)");
+    expect(line("Loud notes:")).toContain("isSpirographType(result.image_type)");
+    expect(line("Loud notes:")).toContain("formatSpirographLoudInside(result.spirograph_loud_inside)");
   });
 });
 

@@ -110,6 +110,7 @@ from ..services.spirograph import (
     DEFAULT_NOTES as DEFAULT_SPIROGRAPH_NOTES,
     FADE_MESSAGE as SPIROGRAPH_FADE_MESSAGE,
     HISTORY_MESSAGE as SPIROGRAPH_HISTORY_MESSAGE,
+    LOUD_INSIDE_MESSAGE as SPIROGRAPH_LOUD_INSIDE_MESSAGE,
     NOTES_MESSAGE as SPIROGRAPH_NOTES_MESSAGE,
     SpirographSettings,
     check_spirograph_fade,
@@ -341,9 +342,18 @@ def _parse_polychord_settings(notes: str | None, min_copies: str | None, max_cop
         raise HTTPException(status_code=400, detail=str(error)) from None
 
 
-def _parse_spirograph_settings(notes: str | None, history: str | None, fade: str | None, sent: set[str]) -> SpirographSettings:
-    """The three settings of Spirograph. A setting that is not sent takes its default (8, 8 and 0.7); anything sent must be allowed (the number of
-    notes and the history length whole numbers 5..12, the history fade a number 0.4..0.85), or the answer is a 400 with the message of that setting."""
+def _parse_spirograph_settings(
+    notes: str | None, history: str | None, fade: str | None, sent: set[str], loud_inside: str | None = None
+) -> SpirographSettings:
+    """The four settings of Spirograph. A setting that is not sent takes its default (8, 8, 0.7 and off); anything sent must be allowed (the number of
+    notes and the history length whole numbers 5..12, the history fade a number 0.4..0.85, Loud notes inside true, false, 1 or 0 in any case), or the
+    answer is a 400 with the message of that setting."""
+    loud_inside_value = False
+    if loud_inside is not None or "spirograph_loud_inside" in sent:
+        word = (loud_inside or "").strip().lower()
+        if word not in ("true", "1", "false", "0"):
+            raise HTTPException(status_code=400, detail=SPIROGRAPH_LOUD_INSIDE_MESSAGE)
+        loud_inside_value = word in ("true", "1")
     try:
         notes_value = check_spirograph_notes(float(notes or "")) if notes is not None or "spirograph_notes" in sent else DEFAULT_SPIROGRAPH_NOTES
     except ValueError:
@@ -356,7 +366,7 @@ def _parse_spirograph_settings(notes: str | None, history: str | None, fade: str
         fade_value = check_spirograph_fade(float(fade or "")) if fade is not None or "spirograph_fade" in sent else DEFAULT_SPIROGRAPH_FADE
     except ValueError:
         raise HTTPException(status_code=400, detail=SPIROGRAPH_FADE_MESSAGE) from None
-    return SpirographSettings(notes_value, history_value, fade_value)
+    return SpirographSettings(notes_value, history_value, fade_value, loud_inside_value)
 
 
 def _parse_vote_limit(text: str | None, sent: bool) -> int:
@@ -543,6 +553,7 @@ def create_job(
     spirograph_notes: str | None = Form(None),
     spirograph_history: str | None = Form(None),
     spirograph_fade: str | None = Form(None),
+    spirograph_loud_inside: str | None = Form(None),
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
@@ -573,7 +584,7 @@ def create_job(
     wave_count_value = _parse_wave_count(wave_count, "wave_count" in sent)
     polar_notes_value = _parse_polar_notes(polar_notes, "polar_notes" in sent)
     polychord_settings_value = _parse_polychord_settings(polychord_notes, polychord_min_copies, polychord_max_copies, polychord_rotation, sent)
-    spirograph_settings_value = _parse_spirograph_settings(spirograph_notes, spirograph_history, spirograph_fade, sent)
+    spirograph_settings_value = _parse_spirograph_settings(spirograph_notes, spirograph_history, spirograph_fade, sent, spirograph_loud_inside)
     vote_limit_value = _parse_vote_limit(vote_limit, "vote_limit" in sent)
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
     key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
@@ -726,6 +737,7 @@ def create_job(
         "spirograph_notes": spirograph_settings_value.notes,
         "spirograph_history": spirograph_settings_value.history,
         "spirograph_fade": spirograph_settings_value.fade,
+        "spirograph_loud_inside": spirograph_settings_value.loud_inside,
         "vote_limit": vote_limit_value,
         "half_life": half_life_value,
         "key_half_life": key_half_life_value,

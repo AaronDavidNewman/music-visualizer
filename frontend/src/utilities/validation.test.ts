@@ -808,6 +808,8 @@ describe("the export of 3D files (feature 045)", () => {
 
 import {
   DEFAULT_SPIROGRAPH_FADE,
+  DEFAULT_SPIROGRAPH_LOUD_INSIDE,
+  formatSpirographLoudInside,
   DEFAULT_SPIROGRAPH_HISTORY,
   DEFAULT_SPIROGRAPH_NOTES,
   SPIROGRAPH_FADE_RANGE,
@@ -872,6 +874,12 @@ describe("Spirograph (feature 046)", () => {
   it("has the limits and the default of the history fade", () => {
     expect(SPIROGRAPH_FADE_RANGE).toEqual({ min: 0.4, max: 0.85, step: 0.05 });
     expect(DEFAULT_SPIROGRAPH_FADE).toBe(0.7);
+  });
+
+  it("has Loud notes inside off by default, read as outside or inside", () => {
+    expect(DEFAULT_SPIROGRAPH_LOUD_INSIDE).toBe(false);
+    expect(formatSpirographLoudInside(false)).toBe("outside");
+    expect(formatSpirographLoudInside(true)).toBe("inside");
   });
 
   it.each([0.4, 0.7, 0.85, "0.5", " 0.65 "])("accepts %j as a history fade", (v) => {
