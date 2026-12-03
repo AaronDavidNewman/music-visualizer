@@ -324,9 +324,24 @@ def test_the_other_types_do_not_depend_on_the_spirograph_notes():
     assert notes_of("polychord", 7, 6) == 6  # three arguments, as before
 
 
-def test_the_types_that_take_the_n_loudest_notes_are_seven_and_include_spirograph_but_not_rhythm_circles():
-    assert len(HELD_NOTES_TYPES) == 7
-    assert "spirograph" in HELD_NOTES_TYPES
+def test_ripples_takes_the_smaller_of_its_sources_and_8_as_the_most_k_can_be():
+    assert notes_of("ripples", 5, 6, 12, 1) == 1
+    assert notes_of("ripples", 5, 6, 12, 6) == 6
+    assert notes_of("ripples", 5, 6, 5, 12) == 8
+    assert notes_of("ripples", 5, 6) == MAX_EXTRA_NOTES  # the sources are not known: the widest k
+    assert notes_of("spirograph", 5, 6, 12, 1) == 8  # the sources change no other type
+
+
+def test_membrane_takes_the_smaller_of_its_sources_and_8_as_the_most_k_can_be():
+    assert notes_of("membrane", 5, 6, 12, 6, 1) == 1
+    assert notes_of("membrane", 5, 6, 12, 1, 12) == 8
+    assert notes_of("membrane", 5, 6) == MAX_EXTRA_NOTES  # the sources are not known: the widest k
+    assert notes_of("ripples", 5, 6, 12, 6, 1) == 6  # the Membrane sources change no other type
+
+
+def test_the_types_that_take_the_n_loudest_notes_are_nine_and_include_spirograph_ripples_and_membrane_but_not_rhythm_circles():
+    assert len(HELD_NOTES_TYPES) == 9
+    assert "spirograph" in HELD_NOTES_TYPES and "ripples" in HELD_NOTES_TYPES and "membrane" in HELD_NOTES_TYPES
     assert "rhythm-circles" not in HELD_NOTES_TYPES  # its starts come from the rise of the notes since the fourth round of feature 047, not from the loudest notes
 
 

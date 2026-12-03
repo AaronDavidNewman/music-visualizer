@@ -59,7 +59,9 @@ export function formatThresholdSummary(value: number): string {
  * The kinds of picture: Contour (the notes drawn as a filled contour map, the default), Decay (a circle for each of the 84 notes, each a disc that keeps points and fades into its
  * neighbours), Decay Exp (Decay with the points gained and lost along an exponential curve), Polar Chords (the loudest notes clockwise and the chord of the frame
  * counterclockwise as bars of a polar bar graph), Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe and Polychord (feature 042: the loudest notes as a rosette
- * of links that bend by the circle of fifths) and Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle).
+ * of links that bend by the circle of fifths), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
+ * (feature 052: the notes as wave sources on lit water, drawn on the graphics card) and Membrane (feature 053: the same sources on a struck drumhead whose
+ * edges, the edges of the picture, reflect the waves).
  * (Tiles, Blended tiles, Circles, Circles paint and Concentric were removed in feature 040.)
  */
 export const IMAGE_TYPES = [
@@ -73,6 +75,8 @@ export const IMAGE_TYPES = [
   { value: "chromatic-wireframe", label: "Chromatic Wireframe" },
   { value: "polychord", label: "Polychord" },
   { value: "spirograph", label: "Spirograph" },
+  { value: "ripples", label: "Ripples" },
+  { value: "membrane", label: "Membrane" },
 ] as const;
 export const DEFAULT_IMAGE_TYPE = "contour";
 
@@ -224,8 +228,8 @@ export function isEnergyType(imageType: string): boolean {
 /** Background (feature 050): "default" keeps each picture's own background; otherwise a color as # and six hex digits. */
 export const DEFAULT_BACKGROUND = "default";
 export const DEFAULT_BACKGROUND_COLOR = "#000000"; // where the color chooser starts: the page does not know the colormaps' colors
-/** The pictures that have a background: every type but Contour, whose colors fill the whole picture. */
-export const BACKGROUND_TYPES: readonly string[] = IMAGE_TYPES.map((t) => t.value).filter((v) => v !== "contour");
+/** The pictures that have a background: every type but Contour, Ripples and Membrane, whose colors fill the whole picture. */
+export const BACKGROUND_TYPES: readonly string[] = IMAGE_TYPES.map((t) => t.value).filter((v) => v !== "contour" && v !== "ripples" && v !== "membrane");
 const backgroundMessage = "The background must be default or a color written as # and six hex digits, such as #1a2b3c.";
 
 /** True when the picture has a background that the Background setting replaces. */
@@ -339,19 +343,28 @@ export function formatPolarNotes(value: number): string {
 export const EXTRA_NOTES_RANGE = { min: 1, max: 8, step: 1 } as const;
 export const DEFAULT_EXTRA_NOTES = 2;
 
-/** Whether the picture takes the n loudest notes of each frame and so has the Extra notes setting (feature 044): Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord and Spirograph (Rhythm Circles had it for the starts of its voted tempos until the fourth round of feature 047; they now come from the rise of the notes). */
+/** Whether the picture takes the n loudest notes of each frame and so has the Extra notes setting (feature 044): Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord, Spirograph, Ripples and Membrane (their steady waves, features 052 and 053; Rhythm Circles had it for the starts of its voted tempos until the fourth round of feature 047; they now come from the rise of the notes). */
 export function usesHeldNotes(imageType: string): boolean {
-  return ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph"].includes(imageType);
+  return ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane"].includes(imageType);
 }
 
 /**
- * The number of notes n of a picture, the most k can be: 5, the Notes shown of Polar Chords, the Number of notes of Polychord, the smaller of the Number of notes of Spirograph and 8;
- * 8 (the most k can be) for a picture that does not use the setting.
+ * The number of notes n of a picture, the most k can be: 5, the Notes shown of Polar Chords, the Number of notes of Polychord, the smaller of the Number of notes of Spirograph and 8,
+ * the smaller of the Number of sources of Ripples (or of Membrane) and 8; 8 (the most k can be) for a picture that does not use the setting.
  */
-export function heldNotesCount(imageType: string, polarNotes: number, polychordNotes: number, spirographNotes: number = EXTRA_NOTES_RANGE.max): number {
+export function heldNotesCount(
+  imageType: string,
+  polarNotes: number,
+  polychordNotes: number,
+  spirographNotes: number = EXTRA_NOTES_RANGE.max,
+  ripplesSources: number = EXTRA_NOTES_RANGE.max,
+  membraneSources: number = EXTRA_NOTES_RANGE.max,
+): number {
   if (imageType === "polar-chords") return polarNotes;
   if (imageType === "polychord") return polychordNotes;
   if (imageType === "spirograph") return Math.min(spirographNotes, EXTRA_NOTES_RANGE.max);
+  if (imageType === "ripples") return Math.min(ripplesSources, EXTRA_NOTES_RANGE.max);
+  if (imageType === "membrane") return Math.min(membraneSources, EXTRA_NOTES_RANGE.max);
   return usesHeldNotes(imageType) ? 5 : EXTRA_NOTES_RANGE.max;
 }
 
@@ -542,6 +555,94 @@ export function formatSpirographHistory(value: number): string {
 /** The readout beside the slider and the summary item: "0.7 per frame". */
 export function formatSpirographFade(value: number): string {
   return `${Number(value.toFixed(2))} per frame`;
+}
+
+/** Whether the picture is Ripples (feature 052): the notes as wave sources on lit water, drawn on the graphics card. */
+export function isRipplesType(imageType: string): boolean {
+  return imageType === "ripples";
+}
+
+/** Number of sources of Ripples: how many of the loudest notes of each frame keep a steady wave, a whole number from 1 to 12. */
+export const RIPPLES_SOURCES_RANGE = { min: 1, max: 12, step: 1 } as const;
+export const DEFAULT_RIPPLES_SOURCES = 6;
+
+/** Ring lifetime of Ripples: how long a ring lives before it has faded away, in seconds from 1 to 8 (the slider moves in halves). */
+export const RIPPLES_LIFETIME_RANGE = { min: 1, max: 8, step: 0.5 } as const;
+export const DEFAULT_RIPPLES_LIFETIME = 3;
+
+const ripplesSourcesMessage = `The number of sources must be a whole number from ${RIPPLES_SOURCES_RANGE.min} to ${RIPPLES_SOURCES_RANGE.max}.`;
+const ripplesLifetimeMessage = `The ring lifetime must be a number of seconds from ${RIPPLES_LIFETIME_RANGE.min} to ${RIPPLES_LIFETIME_RANGE.max}.`;
+
+/** Returns an error message, or null when Number of sources is a whole number from 1 to 12. */
+export function validateRipplesSources(value: string | number): string | null {
+  return validateWhole(value, RIPPLES_SOURCES_RANGE.min, RIPPLES_SOURCES_RANGE.max, ripplesSourcesMessage);
+}
+
+/** Returns an error message, or null when Ring lifetime is a number from 1 to 8. */
+export function validateRipplesLifetime(value: string | number): string | null {
+  const n = parseNumber(value);
+  return Number.isFinite(n) && n >= RIPPLES_LIFETIME_RANGE.min && n <= RIPPLES_LIFETIME_RANGE.max ? null : ripplesLifetimeMessage;
+}
+
+/** The readout beside the slider and the summary item: "6 notes" ("1 note"). */
+export function formatRipplesSources(value: number): string {
+  return value === 1 ? "1 note" : `${value} notes`;
+}
+
+/** The readout beside the slider and the summary item: "3 s". */
+export function formatRipplesLifetime(value: number): string {
+  return `${Number(value.toFixed(2))} s`;
+}
+
+/** Whether the picture is Membrane (feature 053): Ripples' sources on a struck drumhead, each note start a widening train of crests that reflects off the edges of the picture. */
+export function isMembraneType(imageType: string): boolean {
+  return imageType === "membrane";
+}
+
+/** Number of sources of Membrane: how many of the loudest notes of each frame keep a steady wave, a whole number from 1 to 12. */
+export const MEMBRANE_SOURCES_RANGE = { min: 1, max: 12, step: 1 } as const;
+export const DEFAULT_MEMBRANE_SOURCES = 6;
+
+/** Ring lifetime of Membrane: how long a train of crests lives before it has faded away, in seconds from 1 to 8 (the slider moves in halves). */
+export const MEMBRANE_LIFETIME_RANGE = { min: 1, max: 8, step: 0.5 } as const;
+export const DEFAULT_MEMBRANE_LIFETIME = 3;
+
+/** Spread of Membrane: how fast a train of crests widens, its width over the distance it has travelled, from 0.02 to 0.3 (shown as a percent). */
+export const MEMBRANE_SPREAD_RANGE = { min: 0.02, max: 0.3, step: 0.01 } as const;
+export const DEFAULT_MEMBRANE_SPREAD = 0.1;
+
+const membraneSourcesMessage = `The Membrane number of sources must be a whole number from ${MEMBRANE_SOURCES_RANGE.min} to ${MEMBRANE_SOURCES_RANGE.max}.`;
+const membraneLifetimeMessage = `The Membrane ring lifetime must be a number of seconds from ${MEMBRANE_LIFETIME_RANGE.min} to ${MEMBRANE_LIFETIME_RANGE.max}.`;
+const membraneSpreadMessage = `The Membrane spread must be a number from ${MEMBRANE_SPREAD_RANGE.min} to ${MEMBRANE_SPREAD_RANGE.max}.`;
+
+/** Returns an error message, or null when the Membrane Number of sources is a whole number from 1 to 12. */
+export function validateMembraneSources(value: string | number): string | null {
+  return validateWhole(value, MEMBRANE_SOURCES_RANGE.min, MEMBRANE_SOURCES_RANGE.max, membraneSourcesMessage);
+}
+
+/** Returns an error message, or null when the Membrane Ring lifetime is a number from 1 to 8. */
+export function validateMembraneLifetime(value: string | number): string | null {
+  const n = parseNumber(value);
+  return Number.isFinite(n) && n >= MEMBRANE_LIFETIME_RANGE.min && n <= MEMBRANE_LIFETIME_RANGE.max ? null : membraneLifetimeMessage;
+}
+
+/** Returns an error message, or null when the Spread is a number from 0.02 to 0.3. */
+export function validateMembraneSpread(value: string | number): string | null {
+  const n = parseNumber(value);
+  return Number.isFinite(n) && n >= MEMBRANE_SPREAD_RANGE.min && n <= MEMBRANE_SPREAD_RANGE.max ? null : membraneSpreadMessage;
+}
+
+/** The readouts beside the sliders and the summary items: "6 notes" ("1 note"), "3 s". */
+export function formatMembraneSources(value: number): string {
+  return formatRipplesSources(value);
+}
+export function formatMembraneLifetime(value: number): string {
+  return formatRipplesLifetime(value);
+}
+
+/** The readout beside the slider and the summary item: "10%" for 0.1. */
+export function formatMembraneSpread(value: number): string {
+  return `${Number((value * 100).toFixed(1))}%`;
 }
 
 /**

@@ -994,6 +994,84 @@ LineLayer = npt.NDArray[np.float32]
 #   Made by: `glow_trails.compose`, `glow_trails.fade` and `glow_trails.glow`.
 PictureOffsets = npt.NDArray[np.float32]
 
+# --- Ripples (feature 052) -------------------------------------------------------------------------------------------
+
+# SourcePlaces: where each note's waves start in a Ripples picture.
+#   Shape: `(84, 2)`: one row for each of the 84 drawn notes (index 0 to 83, in order of pitch); the columns are x and y.
+#   Meaning: the pixel position (x from the left, y from the top) of the note's source: its letter's place on a circle in
+#            fifths order (C at the top, then clockwise G, D, A, ...), centered, of radius 0.3 times the smaller side; every
+#            octave of a letter has the same place.
+#   Made by: `ripples.source_places`.
+SourcePlaces = npt.NDArray[np.float64]
+
+# Wavelengths: the wavelength of each note's ripples.
+#   Shape: `(84,)`: one value for each of the 84 drawn notes, in order of pitch.
+#   Meaning: the distance between two crests in pixels, `height * 0.12 * (1/8) ** (index / 83)`: 48 for the lowest note
+#            and 6 for the highest at 400 rows; it falls strictly with the pitch.
+#   Made by: `ripples.wavelengths`.
+Wavelengths = npt.NDArray[np.float64]
+
+# SteadyValues: the strength of each note's steady wave in each frame.
+#   Shape: `(frames, 84)`: one row for each frame; one column for each of the 84 drawn notes, in order of pitch.
+#   Meaning: from 0 to 1: the note's value (the square root of its strength over the largest strength of the file) while
+#            it is among the held loudest notes of the frame (Number of sources, Extra notes), 0 otherwise.
+#   Made by: `ripples.steady_values`.
+SteadyValues = npt.NDArray[np.float64]
+
+# RadialProfiles: what each wave source of one frame sends out, by distance.
+#   Shape: `(sources, 2048)`: one row for each source drawn in the frame (at most 32); one column for each of 2048
+#          distances from 0 to the farthest a wave lives (speed times Ring lifetime), evenly spaced.
+#   Meaning: the strength of the source's waves at that distance from it (0 to about 2): its steady wave and its start
+#            rings as they were when sent out, faded by their age (the distance over the speed) and soft near the source;
+#            float32. The ripples themselves (the sine) are added by the drawing.
+#   Made by: `ripples.frame_profiles`.
+RadialProfiles = npt.NDArray[np.float32]
+
+# SourceNotes: which note each drawn source of one frame is.
+#   Shape: `(sources,)`: one value for each row of the frame's `RadialProfiles`.
+#   Meaning: the note index (0 to 83), in increasing order; it gives the source's place and wavelength.
+#   Made by: `ripples.frame_profiles`.
+SourceNotes = npt.NDArray[np.int64]
+
+# WaveField: the height of the water at each pixel of one Ripples picture.
+#   Shape: `(height, width)`: rows from the top, columns from the left.
+#   Meaning: the sum of the ripples of every source at the pixel's center, signed (0 is calm water); float32.
+#   Made by: `ripples.wave_field` (the CPU drawing; the GPU works it out inside its shader).
+WaveField = npt.NDArray[np.float32]
+
+# WaveSlopes: the slope of the water at each pixel of one Ripples picture, for its lighting.
+#   Shape: `(height, width, 2)`: rows from the top, columns from the left, then the slope along x and along y.
+#   Meaning: the shading slope, with every source's ripples counted as if they had the middle wavelength (so fine ripples
+#            are not much shinier than coarse ones); float32.
+#   Made by: `ripples.wave_field`.
+WaveSlopes = npt.NDArray[np.float32]
+
+# --- Membrane (feature 053) -------------------------------------------------------------------------------------------
+
+# TrainProfiles: what each wave source of one Membrane frame sends out, by distance, as two components.
+#   Shape: `(sources, 2, 2048)`: one row for each source drawn in the frame (at most 32); the two components; one column for
+#          each of 2048 distances from 0 to speed times Ring lifetime, evenly spaced.
+#   Meaning: component 0 multiplies the sine of the crest phase `2 pi (d / wavelength - drift)` and component 1 its cosine,
+#            so the phase can change along a train of crests; a steady wave is in component 0 only. Signed, about -2 to 2,
+#            already faded by age and soft near the source; float32.
+#   Made by: `membrane.frame_profiles`.
+TrainProfiles = npt.NDArray[np.float32]
+
+# ImageSources: each letter's wave source and its mirror images across the edges of the Membrane picture.
+#   Shape: `(12, 9, 3)`: one row for each letter (A first); the source itself, then its eight images (across the four edges
+#          and the four corners); then x, y and the sign.
+#   Meaning: the pixel position (y down; an image lies outside the picture) and +1 or -1: what an image sends is the wave
+#            reflected by the edges, upside down (-1) after one reflection and the right way up (+1) after two; float32.
+#   Made by: `membrane.image_sources`.
+ImageSources = npt.NDArray[np.float32]
+
+# ProfileDistances: one value for each distance of a radial profile.
+#   Shape: `(2048,)`: the distances from 0 to speed times Ring lifetime, evenly spaced.
+#   Meaning: the distances themselves in pixels, or a quantity along them (a train's envelope, its softening 0 to 1, one
+#            note's profile before it is stored); float64.
+#   Made by: `membrane.frame_profiles`, `membrane.train_limit`.
+ProfileDistances = npt.NDArray[np.float64]
+
 # --- the 3D export (feature 045) --------------------------------------------------------------------------------------
 
 # MeshVertices: the points of the mesh of one frame of the 3D export.

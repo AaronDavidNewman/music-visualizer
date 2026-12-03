@@ -63,8 +63,8 @@ def row_at(client, job, index, cell=TONE_NOTE) -> int:
 
 
 def test_decay_is_the_second_image_type_and_the_message_lists_all_eight():
-    assert IMAGE_TYPES[1] == "decay" and len(IMAGE_TYPES) == 10
-    assert TYPE_MESSAGE == "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph."
+    assert IMAGE_TYPES[1] == "decay" and len(IMAGE_TYPES) == 12
+    assert TYPE_MESSAGE == "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane."
 
 
 @pytest.mark.parametrize("name", ["decays", "Decay", "decay ", "DECAY", ""])

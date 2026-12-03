@@ -41,6 +41,13 @@ export interface JobResult {
   spirograph_fade: number;
   /** Spirograph: Loud notes inside (the size rule turned round); echoed for every picture. */
   spirograph_loud_inside: boolean;
+  /** Ripples (feature 052): the notes with a steady wave (1 to 12) and the ring lifetime in seconds (1 to 8); echoed for every picture. */
+  ripples_sources: number;
+  ripples_lifetime: number;
+  /** Membrane (feature 053): the notes with a steady wave (1 to 12), the ring lifetime in seconds (1 to 8) and the spread (0.02 to 0.3); echoed for every picture. */
+  membrane_sources: number;
+  membrane_lifetime: number;
+  membrane_spread: number;
   /** Rhythm Circles: the most votes a tempo can have, 1 to 100 (feature 047); sent and echoed for every picture. */
   vote_limit: number;
   /** Energy graphs: the decay half-life of the recent notes in seconds, 0.25 to 10 (feature 048); sent and echoed for every picture. */
@@ -106,6 +113,13 @@ export interface JobSettings {
   spirographFade: number;
   /** Spirograph: Loud notes inside on (the loudest curves smallest) or off (the default: the loudest biggest). */
   spirographLoudInside: boolean;
+  /** Ripples (feature 052): 1 to 12 sources and a ring lifetime of 1 to 8 seconds. */
+  ripplesSources: number;
+  ripplesLifetime: number;
+  /** Membrane (feature 053): 1 to 12 sources, a ring lifetime of 1 to 8 seconds and a spread of 0.02 to 0.3. */
+  membraneSources: number;
+  membraneLifetime: number;
+  membraneSpread: number;
   /** Rhythm Circles (feature 047): the vote limit, 1 to 100. */
   voteLimit: number;
   /** Energy graphs (feature 048): the decay half-life in seconds, 0.25 to 10 in steps of 0.25. */
@@ -154,6 +168,11 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("spirograph_history", String(settings.spirographHistory));
   body.append("spirograph_fade", String(settings.spirographFade));
   body.append("spirograph_loud_inside", String(settings.spirographLoudInside));
+  body.append("ripples_sources", String(settings.ripplesSources));
+  body.append("ripples_lifetime", String(settings.ripplesLifetime));
+  body.append("membrane_sources", String(settings.membraneSources));
+  body.append("membrane_lifetime", String(settings.membraneLifetime));
+  body.append("membrane_spread", String(settings.membraneSpread));
   body.append("vote_limit", String(settings.voteLimit));
   body.append("half_life", String(settings.halfLife));
   body.append("key_half_life", String(settings.keyHalfLife));

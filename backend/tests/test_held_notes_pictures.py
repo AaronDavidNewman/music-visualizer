@@ -21,7 +21,7 @@ from app.services.spirograph import SpirographSettings
 
 HELD = (10, 11, 12, 13, 14)  # five notes, loudest first, that are struck in frame 0
 NEWCOMER = 40
-SEVEN = ("decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph")
+SEVEN = ("decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph")  # Ripples (feature 052) and Membrane (feature 053) also hold its loudest notes; its own data is needed, so test_ripples.py and test_membrane.py test them
 
 
 def values_with_newcomer(held=HELD, newcomer=NEWCOMER):
@@ -231,4 +231,4 @@ def test_write_frames_refuses_a_bad_extra_notes_before_writing_anything(tmp_path
 
 
 def test_every_image_type_is_known_to_this_test():
-    assert set(SEVEN) <= set(IMAGE_TYPES) and len(IMAGE_TYPES) == 10
+    assert set(SEVEN) <= set(IMAGE_TYPES) and len(IMAGE_TYPES) == 12

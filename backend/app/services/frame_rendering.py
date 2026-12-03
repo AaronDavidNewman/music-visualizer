@@ -24,8 +24,8 @@ Order of operations:
     3. Average the windows into frames - ``average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the
        windows a frame owns (or the last earlier window).
     4. Check every setting before anything is written - ``write_frames()`` - colormap, threshold, image type, resolution,
-       note count, interpolate, gaussian, note layout, decay rate and amounts, wave count, polar notes, the Polychord and
-       Spirograph settings, extra notes (k, 0 to the number of notes of the picture), ``beat`` (``BeatPositions`` ``(frames,)`` or ``None``)
+       note count, interpolate, gaussian, note layout, decay rate and amounts, wave count, polar notes, the Polychord,
+       Spirograph, Ripples and Membrane settings, extra notes (k, 0 to the number of notes of the picture), ``beat`` (``BeatPositions`` ``(frames,)`` or ``None``)
        the background (feature 050: ``None`` or one color; passed to every type but the contour) and the glow and trails
        (feature 051: a ``GlowTrails``; passed to ``polychord`` and ``spirograph`` only, with the frame rate for the trail).
     5. Find the largest note value of the whole file - ``write_frames()`` - the ``peak`` that the threshold and the
@@ -40,6 +40,9 @@ Order of operations:
            (``polychord``, which must have one tempo for each row) with the four settings
            (``polychord.write_polychord_frames()``); ``spirograph``: draw from the note values and the beat (the loudest notes
            of the last frames as spirograph curves, ``spirograph.write_spirograph_frames()``, with the three settings);
+           ``ripples``: draw from the note values and the starts the job measured (``ripples``) with the two settings and the
+           frame rate (``ripples.write_ripples_frames()``, on the graphics card when it can); ``membrane``: the same starts with
+           the three Membrane settings (``membrane.write_membrane_frames()``);
          * ``contour``: keep the 84 drawn notes and spread the ``note_count`` loudest over them
            (``note_selection.spread_notes()``) - make the grid finer (``resolution.interpolate_grid()``) - hide the
            faint values (``hidden_below()``) - draw the drawn frames (``contour.write_contour_frames()``) - blur them
@@ -70,6 +73,8 @@ from .recent_notes import RecentNoteData
 from .polychord import DEFAULT_POLYCHORD_SETTINGS, PolychordData, PolychordSettings, check_polychord_settings, write_polychord_frames
 from .rhythm_circles import RhythmData, write_rhythm_frames
 from .spirograph import DEFAULT_SPIROGRAPH_SETTINGS, SpirographSettings, check_spirograph_settings, write_spirograph_frames
+from .ripples import DEFAULT_RIPPLES_SETTINGS, RipplesSettings, RippleStarts, check_ripples_settings, write_ripples_frames
+from .membrane import DEFAULT_MEMBRANE_SETTINGS, MembraneSettings, check_membrane_settings, write_membrane_frames
 from .polar_chords import DEFAULT_POLAR_NOTES, check_polar_notes, polar_bars, write_polar_frames
 from .held_notes import check_extra_notes, notes_of
 from .contour import write_contour_frames
@@ -183,20 +188,26 @@ def hidden_below(values: ArrayLike, peak: float, threshold: float = DEFAULT_THRE
 
 
 def _check_extra_notes(
-    value: object, image_type: str, polar_notes: int, polychord_settings: PolychordSettings, spirograph_settings: SpirographSettings
+    value: object,
+    image_type: str,
+    polar_notes: int,
+    polychord_settings: PolychordSettings,
+    spirograph_settings: SpirographSettings,
+    ripples_settings: RipplesSettings = DEFAULT_RIPPLES_SETTINGS,
+    membrane_settings: MembraneSettings = DEFAULT_MEMBRANE_SETTINGS,
 ) -> int:
     """The Extra notes setting k for ``write_frames``: 0 (off) or a whole number from 1 to the number of notes of the picture.
 
     The number of notes n is 5 for ``decay``, ``decay-exp``, ``chromatic-decay`` and ``chromatic-wireframe``, ``polar_notes`` for ``polar-chords``, the notes of
-    ``polychord_settings`` for ``polychord`` and the smaller of the notes of ``spirograph_settings`` and 8 for ``spirograph``; a picture that does not take the n loudest notes
-    accepts 0 to 8 and ignores it.
+    ``polychord_settings`` for ``polychord``, the smaller of the notes of ``spirograph_settings`` and 8 for ``spirograph`` and the smaller of the sources of
+    ``ripples_settings`` and 8 for ``ripples``, the smaller of the sources of ``membrane_settings`` and 8 for ``membrane``; a picture that does not take the n loudest notes accepts 0 to 8 and ignores it.
 
     Returns:
         The number as an ``int``.
     """
     if isinstance(value, numbers.Real) and not isinstance(value, bool) and value == 0:
         return 0
-    return check_extra_notes(value, notes_of(image_type, polar_notes, polychord_settings.notes, spirograph_settings.notes))
+    return check_extra_notes(value, notes_of(image_type, polar_notes, polychord_settings.notes, spirograph_settings.notes, ripples_settings.sources, membrane_settings.sources))
 
 
 def _check_export_obj(value: object, image_type: str) -> bool:
@@ -238,6 +249,10 @@ def write_frames(
     background: BackgroundColor = None,
     frame_rate: float | None = None,
     glow_trails: GlowTrails = NO_GLOW_TRAILS,
+    ripples: RippleStarts | None = None,
+    ripples_settings: RipplesSettings = DEFAULT_RIPPLES_SETTINGS,
+    membrane: RippleStarts | None = None,
+    membrane_settings: MembraneSettings = DEFAULT_MEMBRANE_SETTINGS,
 ) -> None:
     """Save one PNG per row of ``frames`` (averaged note values) as ``frame_000000.png`` and up.
 
@@ -248,8 +263,20 @@ def write_frames(
     note below it is 0 in that frame (``hidden_below``), whatever the colormap is.
 
     ``image_type`` is ``contour`` (the default, see below), ``decay``, ``decay-exp``, ``polar-chords``,
-    ``energy-graphs``, ``chromatic-decay``, ``rhythm-circles``, ``chromatic-wireframe``, ``polychord`` or ``spirograph``
-    (see ``image_types``).
+    ``energy-graphs``, ``chromatic-decay``, ``rhythm-circles``, ``chromatic-wireframe``, ``polychord``, ``spirograph``,
+    ``ripples`` or ``membrane`` (see ``image_types``).
+
+    ``image_type="ripples"`` (feature 052) draws the notes as wave sources on lit water (see ``ripples``): the held loudest
+    ``ripples_settings.sources`` notes of each frame keep a steady wave, each note start in ``ripples`` (a ``ripples.RippleStarts``
+    made by ``ripples.ripple_starts``; required for this type, ignored by the others) sends out a ring, and everything fades over
+    ``ripples_settings.lifetime`` seconds; ``frame_rate`` is required. ``ripples_settings`` (a ``ripples.RipplesSettings``) is checked
+    for every image type and used by this one only. It is drawn on the graphics card when one can be used, else with numpy. The
+    colormap and ``extra_notes`` apply; the background, the glow and trails, the beat and every other setting are checked and ignored.
+
+    ``image_type="membrane"`` (feature 053) draws the same sources on a struck drumhead that fills the picture (see ``membrane``): each
+    note start in ``membrane`` (a ``ripples.RippleStarts``; required for this type) sends out a widening train of crests that
+    reflects off the edges; ``frame_rate`` is required. ``membrane_settings`` (a ``membrane.MembraneSettings``: sources, lifetime,
+    spread) is checked for every image type and used by this one only; the rest is as Ripples.
 
     ``image_type="contour"`` draws the grid of values (the 84 drawn notes, or the finer interpolated grid; the values
     the threshold hides are 0) as a filled contour map in the ``colormap``, with matplotlib (see ``contour``): the
@@ -408,7 +435,9 @@ def write_frames(
     polar_notes = check_polar_notes(polar_notes)
     polychord_settings = check_polychord_settings(polychord_settings)
     spirograph_settings = check_spirograph_settings(spirograph_settings)
-    extra_notes = _check_extra_notes(extra_notes, image_type, polar_notes, polychord_settings, spirograph_settings)
+    ripples_settings = check_ripples_settings(ripples_settings)  # feature 052: used by ripples only
+    membrane_settings = check_membrane_settings(membrane_settings)  # feature 053: used by membrane only
+    extra_notes = _check_extra_notes(extra_notes, image_type, polar_notes, polychord_settings, spirograph_settings, ripples_settings, membrane_settings)
     export_obj = _check_export_obj(export_obj, image_type)
     background = check_background_color(background)
     glow_trails = check_glow_trails(glow_trails)  # feature 051: used by polychord and spirograph only
@@ -465,6 +494,24 @@ def write_frames(
     # above are checked and not used; there is no tempo or other measurement)
     if image_type == "spirograph":
         write_spirograph_frames(frames, spirograph_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, beat, background, frame_rate, glow_trails)
+        return
+    # the notes as wave sources on lit water, from the note values and the starts in ``ripples`` (the rest of the settings above,
+    # the background and the glow and trails among them, are checked and not used)
+    if image_type == "ripples":
+        if ripples is None:
+            raise ValueError("Ripples needs the starts of the notes.")
+        if frame_rate is None:
+            raise ValueError("Ripples needs the frame rate.")
+        write_ripples_frames(frames, ripples, ripples_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, frame_rate, extra_notes)
+        return
+    # the same sources on a drumhead whose edges reflect, from the note values and the starts in ``membrane`` (the rest of the
+    # settings above are checked and not used)
+    if image_type == "membrane":
+        if membrane is None:
+            raise ValueError("Membrane needs the starts of the notes.")
+        if frame_rate is None:
+            raise ValueError("Membrane needs the frame rate.")
+        write_membrane_frames(frames, membrane, membrane_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, frame_rate, extra_notes)
         return
     # six notched rings turned by ``rhythm`` (the rest of the settings above are checked and not used)
     if image_type == "rhythm-circles":

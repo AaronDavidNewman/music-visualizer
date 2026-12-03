@@ -313,3 +313,28 @@ describe("the result summary for Rhythm Circles (feature 047)", () => {
     expect(line("Extra notes (k):")).not.toContain("isRhythmType");
   });
 });
+
+describe("the result summary of Ripples (feature 052)", () => {
+  const summary = appSource.slice(appSource.indexOf('<ul class="summary">'), appSource.indexOf("</ul>", appSource.indexOf('<ul class="summary">')));
+  const line = (label: string) => summary.split("\n").find((l) => l.includes(label)) ?? "";
+
+  it("shows the number of sources and the ring lifetime for Ripples only", () => {
+    expect(line("Number of sources:")).toContain("isRipplesType(result.image_type)");
+    expect(line("Number of sources:")).toContain("formatRipplesSources(result.ripples_sources)");
+    expect(line("Ring lifetime:")).toContain("isRipplesType(result.image_type)");
+    expect(line("Ring lifetime:")).toContain("formatRipplesLifetime(result.ripples_lifetime)");
+  });
+});
+
+describe("the result summary of Membrane (feature 053)", () => {
+  const summary = appSource.slice(appSource.indexOf('<ul class="summary">'), appSource.indexOf("</ul>", appSource.indexOf('<ul class="summary">')));
+  const lines = (label: string) => summary.split("\n").filter((l) => l.includes(label));
+
+  it("shows the number of sources, the ring lifetime and the spread for Membrane only", () => {
+    expect(lines("Number of sources:").some((l) => l.includes("isMembraneType(result.image_type)") && l.includes("formatMembraneSources(result.membrane_sources)"))).toBe(true);
+    expect(lines("Ring lifetime:").some((l) => l.includes("isMembraneType(result.image_type)") && l.includes("formatMembraneLifetime(result.membrane_lifetime)"))).toBe(true);
+    expect(lines("Spread:")).toHaveLength(1);
+    expect(lines("Spread:")[0]).toContain("isMembraneType(result.image_type)");
+    expect(lines("Spread:")[0]).toContain("formatMembraneSpread(result.membrane_spread)");
+  });
+});

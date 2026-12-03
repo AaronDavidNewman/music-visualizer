@@ -8,7 +8,8 @@ These are the steps of ``create_job()``, the shared steps READ to SAVE of the pi
 Order of operations:
     1. Read and check every setting of the form - ``create_job()`` with the ``_parse_*`` functions (``_parse_extra_notes()``
        checks the Extra notes k against the number of notes of the picture; ``_parse_spirograph_settings()`` the three settings
-       of Spirograph; ``_parse_glow_trail()`` the Glow and the Trail length of feature 051) - a setting that is
+       of Spirograph; ``_parse_glow_trail()`` the Glow and the Trail length of feature 051; ``_parse_ripples_settings()`` the two
+       settings of Ripples, feature 052; ``_parse_membrane_settings()`` the three settings of Membrane, feature 053) - a setting that is
        not sent takes its default and one that is wrong is refused (400) before the file is read.
     2. Save the upload - ``_save_upload()`` - into the audio folder, refused above the size limit.
     3. Read the file - ``note_analysis.read_wav()`` - two ``RawSamples`` ``(samples,)``; a file with no audio is
@@ -26,7 +27,8 @@ Order of operations:
        notes are found in the windows and placed on the waveform, not found in the frames, so they do not depend on the frame rate) and the Vote limit; Extra notes plays no part.
     7. Average the windows into frames and draw them - ``frame_rendering.average_frames()`` then ``frame_rendering.write_frames()`` (for Energy Graphs (feature 048)
        ``recent_notes.recent_note_data()`` is made in the same call, from the 60 ms windows of step 5, the two channels of step 2 and the Decay half-life:
-       ``RecentNoteData`` with ``ColorLevels`` ``(frames, 84)``) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
+       ``RecentNoteData`` with ``ColorLevels`` ``(frames, 84)``; for Ripples (feature 052) and Membrane (feature 053) ``ripples.ripple_starts()``, from the same windows and
+       channels: ``RippleStarts`` with ``StartTimes`` ``(starts,)`` and ``StartAmounts`` ``(starts, 84)``) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
        Chromatic Wireframe only) one OBJ file for each frame in its ``obj`` folder.
     8. Record the frame rate - ``render.json`` in the same folder - for the video that is made later.
     9. On any failure remove everything the job made (``_remove_job()``) and answer with the message; on success answer
@@ -116,6 +118,28 @@ from ..services.spirograph import (
     check_spirograph_fade,
     check_spirograph_history,
     check_spirograph_notes,
+)
+from ..services.membrane import (
+    DEFAULT_LIFETIME as DEFAULT_MEMBRANE_LIFETIME,
+    DEFAULT_SOURCES as DEFAULT_MEMBRANE_SOURCES,
+    DEFAULT_SPREAD as DEFAULT_MEMBRANE_SPREAD,
+    LIFETIME_MESSAGE as MEMBRANE_LIFETIME_MESSAGE,
+    SOURCES_MESSAGE as MEMBRANE_SOURCES_MESSAGE,
+    SPREAD_MESSAGE as MEMBRANE_SPREAD_MESSAGE,
+    MembraneSettings,
+    check_membrane_lifetime,
+    check_membrane_sources,
+    check_membrane_spread,
+)
+from ..services.ripples import (
+    DEFAULT_LIFETIME as DEFAULT_RIPPLES_LIFETIME,
+    DEFAULT_SOURCES as DEFAULT_RIPPLES_SOURCES,
+    LIFETIME_MESSAGE as RIPPLES_LIFETIME_MESSAGE,
+    SOURCES_MESSAGE as RIPPLES_SOURCES_MESSAGE,
+    RipplesSettings,
+    check_ripples_lifetime,
+    check_ripples_sources,
+    ripple_starts,
 )
 from ..services.image_types import DEFAULT_IMAGE_TYPE, IMAGE_TYPES
 from ..services.noise_floor import floor_analysis
@@ -300,20 +324,54 @@ def _parse_polar_notes(text: str | None, sent: bool) -> int:
         raise HTTPException(status_code=400, detail=POLAR_NOTES_MESSAGE) from None
 
 
-def _parse_extra_notes(text: str | None, sent: bool, image_type: str, polar_notes: int, polychord_notes: int, spirograph_notes: int) -> int:
-    """The requested Extra notes (k, feature 044). Not sent means the default (2); anything sent must be a whole number 1..8, and for a picture that takes the n loudest notes
-    also at most its n (5, the Notes shown of Polar Chords, the Number of notes of Polychord or the smaller of the Number of notes of Spirograph and 8); the other pictures accept
-    1..8 and ignore it."""
+def _parse_extra_notes(
+    text: str | None, sent: bool, image_type: str, polar_notes: int, polychord_notes: int, spirograph_notes: int, ripples_sources: int = MAX_EXTRA_NOTES,
+    membrane_sources: int = MAX_EXTRA_NOTES,
+) -> int:
+    """The requested Extra notes (k, feature 044). Not sent means the default (2, or the picture's n when that is smaller: Ripples with 1 source); anything sent must be a whole
+    number 1..8, and for a picture that takes the n loudest notes also at most its n (5, the Notes shown of Polar Chords, the Number of notes of Polychord, the smaller of the
+    Number of notes of Spirograph and 8, or the smaller of the Number of sources of Ripples or of Membrane and 8); the other pictures accept 1..8 and ignore it."""
+    limit = notes_of(image_type, polar_notes, polychord_notes, spirograph_notes, ripples_sources, membrane_sources)
     if text is None and not sent:
-        return DEFAULT_EXTRA_NOTES
+        return min(DEFAULT_EXTRA_NOTES, limit)
     try:
         value = check_extra_notes(float(text or ""), MAX_EXTRA_NOTES)
     except ValueError:
         raise HTTPException(status_code=400, detail=f"The extra notes must be a whole number from 1 to {MAX_EXTRA_NOTES}.") from None
-    limit = notes_of(image_type, polar_notes, polychord_notes, spirograph_notes)
     if value > limit:
         raise HTTPException(status_code=400, detail=f"The extra notes must be a whole number from 1 to {limit}.")
     return value
+
+
+def _parse_ripples_settings(sources: str | None, lifetime: str | None, sent: set[str]) -> RipplesSettings:
+    """The two settings of Ripples (feature 052). A setting that is not sent takes its default (6 sources, 3 seconds); anything sent must be allowed (the number of
+    sources a whole number 1..12, the ring lifetime a number of seconds 1..8), or the answer is a 400 with the message of that setting."""
+    try:
+        sources_value = check_ripples_sources(float(sources or "")) if sources is not None or "ripples_sources" in sent else DEFAULT_RIPPLES_SOURCES
+    except ValueError:
+        raise HTTPException(status_code=400, detail=RIPPLES_SOURCES_MESSAGE) from None
+    try:
+        lifetime_value = check_ripples_lifetime(float(lifetime or "")) if lifetime is not None or "ripples_lifetime" in sent else DEFAULT_RIPPLES_LIFETIME
+    except ValueError:
+        raise HTTPException(status_code=400, detail=RIPPLES_LIFETIME_MESSAGE) from None
+    return RipplesSettings(sources_value, lifetime_value)
+
+
+def _parse_membrane_settings(sources: str | None, lifetime: str | None, spread: str | None, sent: set[str]) -> MembraneSettings:
+    """The three settings of Membrane (feature 053). A setting that is not sent takes its default (6 sources, 3 seconds, a spread of 0.1); anything sent must be
+    allowed (the number of sources a whole number 1..12, the ring lifetime a number of seconds 1..8, the spread a number 0.02..0.3), or the answer is a 400 with the
+    message of that setting."""
+    values = []
+    for text, name, default, check, message in (
+        (sources, "membrane_sources", DEFAULT_MEMBRANE_SOURCES, check_membrane_sources, MEMBRANE_SOURCES_MESSAGE),
+        (lifetime, "membrane_lifetime", DEFAULT_MEMBRANE_LIFETIME, check_membrane_lifetime, MEMBRANE_LIFETIME_MESSAGE),
+        (spread, "membrane_spread", DEFAULT_MEMBRANE_SPREAD, check_membrane_spread, MEMBRANE_SPREAD_MESSAGE),
+    ):
+        try:
+            values.append(check(float(text or "")) if text is not None or name in sent else default)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=message) from None
+    return MembraneSettings(int(values[0]), float(values[1]), float(values[2]))
 
 
 def _parse_polychord_settings(notes: str | None, min_copies: str | None, max_copies: str | None, rotation: str | None, sent: set[str]) -> PolychordSettings:
@@ -554,6 +612,11 @@ def create_job(
     spirograph_history: str | None = Form(None),
     spirograph_fade: str | None = Form(None),
     spirograph_loud_inside: str | None = Form(None),
+    ripples_sources: str | None = Form(None),
+    ripples_lifetime: str | None = Form(None),
+    membrane_sources: str | None = Form(None),
+    membrane_lifetime: str | None = Form(None),
+    membrane_spread: str | None = Form(None),
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
@@ -591,8 +654,17 @@ def create_job(
     background_value = _parse_background(background, "background" in sent)
     glow_value = _parse_glow_trail(glow, "glow" in sent, DEFAULT_GLOW, check_glow, GLOW_MESSAGE)
     trail_value = _parse_glow_trail(trail, "trail" in sent, DEFAULT_TRAIL, check_trail, TRAIL_MESSAGE)
+    ripples_settings_value = _parse_ripples_settings(ripples_sources, ripples_lifetime, sent)
+    membrane_settings_value = _parse_membrane_settings(membrane_sources, membrane_lifetime, membrane_spread, sent)
     extra_notes_value = _parse_extra_notes(
-        extra_notes, "extra_notes" in sent, image_type_value, polar_notes_value, polychord_settings_value.notes, spirograph_settings_value.notes
+        extra_notes,
+        "extra_notes" in sent,
+        image_type_value,
+        polar_notes_value,
+        polychord_settings_value.notes,
+        spirograph_settings_value.notes,
+        ripples_settings_value.sources,
+        membrane_settings_value.sources,
     )
     export_obj_value = _parse_export_obj(export_obj, "export_obj" in sent, image_type_value)
     decay_amounts_value = tuple(
@@ -695,6 +767,12 @@ def create_job(
             background=background_color(background_value),  # None (each type's own) or the picked color; the contour ignores it
             frame_rate=fps,
             glow_trails=GlowTrails(glow_value, trail_value),  # used by polychord and spirograph only
+            # Ripples (feature 052): the starts of the notes, from the 60 ms windows and the waveform (MEASURE: STARTS), and its two settings
+            ripples=ripple_starts(result.frames, left, right, file_rate) if image_type_value == "ripples" else None,
+            ripples_settings=ripples_settings_value,
+            # Membrane (feature 053): the same starts, and its three settings
+            membrane=ripple_starts(result.frames, left, right, file_rate) if image_type_value == "membrane" else None,
+            membrane_settings=membrane_settings_value,
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")
@@ -744,6 +822,11 @@ def create_job(
         "background": background_value,
         "glow": glow_value,
         "trail": trail_value,
+        "ripples_sources": ripples_settings_value.sources,
+        "ripples_lifetime": ripples_settings_value.lifetime,
+        "membrane_sources": membrane_settings_value.sources,
+        "membrane_lifetime": membrane_settings_value.lifetime,
+        "membrane_spread": membrane_settings_value.spread,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

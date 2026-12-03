@@ -23,6 +23,26 @@ import {
   DEFAULT_SPIROGRAPH_FADE,
   DEFAULT_SPIROGRAPH_LOUD_INSIDE,
   formatSpirographLoudInside,
+  DEFAULT_RIPPLES_SOURCES,
+  DEFAULT_RIPPLES_LIFETIME,
+  RIPPLES_SOURCES_RANGE,
+  RIPPLES_LIFETIME_RANGE,
+  validateRipplesSources,
+  validateRipplesLifetime,
+  formatRipplesSources,
+  formatRipplesLifetime,
+  DEFAULT_MEMBRANE_SOURCES,
+  DEFAULT_MEMBRANE_LIFETIME,
+  DEFAULT_MEMBRANE_SPREAD,
+  MEMBRANE_SOURCES_RANGE,
+  MEMBRANE_LIFETIME_RANGE,
+  MEMBRANE_SPREAD_RANGE,
+  validateMembraneSources,
+  validateMembraneLifetime,
+  validateMembraneSpread,
+  formatMembraneSources,
+  formatMembraneLifetime,
+  formatMembraneSpread,
   DEFAULT_VOTE_LIMIT,
   DEFAULT_HALF_LIFE,
   HALF_LIFE_RANGE,
@@ -149,6 +169,11 @@ import {
   polychordRotationHelp,
   spirographFadeHelp,
   spirographLoudInsideHelp,
+  ripplesSourcesHelp,
+  ripplesLifetimeHelp,
+  membraneSourcesHelp,
+  membraneLifetimeHelp,
+  membraneSpreadHelp,
   voteLimitHelp,
   halfLifeHelp,
   keyHalfLifeHelp,
@@ -200,6 +225,11 @@ const spirographNotes = ref<number>(DEFAULT_SPIROGRAPH_NOTES);
 const spirographHistory = ref<number>(DEFAULT_SPIROGRAPH_HISTORY);
 const spirographFade = ref<number>(DEFAULT_SPIROGRAPH_FADE);
 const spirographLoudInside = ref<boolean>(DEFAULT_SPIROGRAPH_LOUD_INSIDE); // the size rule of Spirograph turned round: the loudest curves smallest
+const ripplesSources = ref<number>(DEFAULT_RIPPLES_SOURCES); // the notes with a steady wave of Ripples (feature 052)
+const ripplesLifetime = ref<number>(DEFAULT_RIPPLES_LIFETIME); // how long a ring of Ripples lives, in seconds
+const membraneSources = ref<number>(DEFAULT_MEMBRANE_SOURCES); // the notes with a steady wave of Membrane (feature 053)
+const membraneLifetime = ref<number>(DEFAULT_MEMBRANE_LIFETIME); // how long a train of crests of Membrane lives, in seconds
+const membraneSpread = ref<number>(DEFAULT_MEMBRANE_SPREAD); // how fast a train of crests widens
 const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT); // the most votes of a tempo of Rhythm Circles (feature 047)
 const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
 const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE); // the half-life of the key votes of Energy graphs, in seconds (feature 049)
@@ -243,11 +273,16 @@ const polychordRotationError = computed(() => validatePolychordRotation(polychor
 const spirographNotesError = computed(() => validateSpirographNotes(spirographNotes.value));
 const spirographHistoryError = computed(() => validateSpirographHistory(spirographHistory.value));
 const spirographFadeError = computed(() => validateSpirographFade(spirographFade.value));
+const ripplesSourcesError = computed(() => validateRipplesSources(ripplesSources.value));
+const ripplesLifetimeError = computed(() => validateRipplesLifetime(ripplesLifetime.value));
+const membraneSourcesError = computed(() => validateMembraneSources(membraneSources.value));
+const membraneLifetimeError = computed(() => validateMembraneLifetime(membraneLifetime.value));
+const membraneSpreadError = computed(() => validateMembraneSpread(membraneSpread.value));
 const voteLimitError = computed(() => validateVoteLimit(voteLimit.value));
 const halfLifeError = computed(() => validateHalfLife(halfLife.value));
 const keyHalfLifeError = computed(() => validateKeyHalfLife(keyHalfLife.value));
 // n, the number of notes of the chosen picture, limits k; the error only counts for the pictures that use the setting
-const heldCount = computed(() => heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value));
+const heldCount = computed(() => heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value, ripplesSources.value, membraneSources.value));
 const extraNotesError = computed(() => (usesHeldNotes(imageType.value) ? validateExtraNotes(extraNotes.value, heldCount.value) : null));
 const peakDistanceError = computed(() => validatePeakDistance(peakDistance.value));
 const canSubmit = computed(
@@ -282,12 +317,17 @@ const canSubmit = computed(
     !halfLifeError.value &&
     !keyHalfLifeError.value &&
     !extraNotesError.value &&
+    !ripplesSourcesError.value &&
+    !ripplesLifetimeError.value &&
+    !membraneSourcesError.value &&
+    !membraneLifetimeError.value &&
+    !membraneSpreadError.value &&
     !peakDistanceError.value,
 );
 
 // The groups (feature 020). The group of the chosen image type follows the Image type group; a control the type does not use is not
 // shown. Every value stays in its ref, so it is kept when a group is folded or the type is changed, and is still sent.
-const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"];
+const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"];
 const shownGroups = computed(() => groupsFor(imageType.value));
 const typeGroup = computed(() => shownGroups.value.find((id) => TYPE_GROUP_IDS.includes(id)));
 const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoothing"));
@@ -329,6 +369,11 @@ const typeGroupProblem = computed(
     (inTypeGroup("spirograph-notes") && !!spirographNotesError.value) ||
     (inTypeGroup("spirograph-history") && !!spirographHistoryError.value) ||
     (inTypeGroup("spirograph-fade") && !!spirographFadeError.value) ||
+    (inTypeGroup("ripples-sources") && !!ripplesSourcesError.value) ||
+    (inTypeGroup("ripples-lifetime") && !!ripplesLifetimeError.value) ||
+    (inTypeGroup("membrane-sources") && !!membraneSourcesError.value) ||
+    (inTypeGroup("membrane-lifetime") && !!membraneLifetimeError.value) ||
+    (inTypeGroup("membrane-spread") && !!membraneSpreadError.value) ||
     (inTypeGroup("vote-limit") && !!voteLimitError.value) ||
     (inTypeGroup("half-life") && !!halfLifeError.value) ||
     (inTypeGroup("key-half-life") && !!keyHalfLifeError.value) ||
@@ -367,6 +412,11 @@ function onSubmit() {
     spirographHistory: spirographHistory.value,
     spirographFade: spirographFade.value,
     spirographLoudInside: spirographLoudInside.value,
+    ripplesSources: ripplesSources.value,
+    ripplesLifetime: ripplesLifetime.value,
+    membraneSources: membraneSources.value,
+    membraneLifetime: membraneLifetime.value,
+    membraneSpread: membraneSpread.value,
     voteLimit: voteLimit.value,
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
@@ -644,6 +694,91 @@ function onSubmit() {
           <output class="slider-value" for="spirograph-loud-inside">{{ formatSpirographLoudInside(spirographLoudInside) }}</output>
         </div>
         <input id="spirograph-loud-inside" v-model="spirographLoudInside" type="checkbox" :disabled="busy" />
+      </div>
+      <div v-if="inTypeGroup('ripples-sources')" class="field">
+        <div class="field-head">
+          <label for="ripples-sources">Number of sources</label>
+          <InfoPopover label="number of sources" :text="ripplesSourcesHelp" />
+          <output class="slider-value" for="ripples-sources">{{ formatRipplesSources(ripplesSources) }}</output>
+        </div>
+        <input
+          id="ripples-sources"
+          v-model.number="ripplesSources"
+          type="range"
+          :min="RIPPLES_SOURCES_RANGE.min"
+          :max="RIPPLES_SOURCES_RANGE.max"
+          :step="RIPPLES_SOURCES_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="ripplesSourcesError" class="error">{{ ripplesSourcesError }}</small>
+      </div>
+      <div v-if="inTypeGroup('ripples-lifetime')" class="field">
+        <div class="field-head">
+          <label for="ripples-lifetime">Ring lifetime</label>
+          <InfoPopover label="ring lifetime" :text="ripplesLifetimeHelp" />
+          <output class="slider-value" for="ripples-lifetime">{{ formatRipplesLifetime(ripplesLifetime) }}</output>
+        </div>
+        <input
+          id="ripples-lifetime"
+          v-model.number="ripplesLifetime"
+          type="range"
+          :min="RIPPLES_LIFETIME_RANGE.min"
+          :max="RIPPLES_LIFETIME_RANGE.max"
+          :step="RIPPLES_LIFETIME_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="ripplesLifetimeError" class="error">{{ ripplesLifetimeError }}</small>
+      </div>
+      <div v-if="inTypeGroup('membrane-sources')" class="field">
+        <div class="field-head">
+          <label for="membrane-sources">Number of sources</label>
+          <InfoPopover label="number of sources" :text="membraneSourcesHelp" />
+          <output class="slider-value" for="membrane-sources">{{ formatMembraneSources(membraneSources) }}</output>
+        </div>
+        <input
+          id="membrane-sources"
+          v-model.number="membraneSources"
+          type="range"
+          :min="MEMBRANE_SOURCES_RANGE.min"
+          :max="MEMBRANE_SOURCES_RANGE.max"
+          :step="MEMBRANE_SOURCES_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="membraneSourcesError" class="error">{{ membraneSourcesError }}</small>
+      </div>
+      <div v-if="inTypeGroup('membrane-lifetime')" class="field">
+        <div class="field-head">
+          <label for="membrane-lifetime">Ring lifetime</label>
+          <InfoPopover label="ring lifetime" :text="membraneLifetimeHelp" />
+          <output class="slider-value" for="membrane-lifetime">{{ formatMembraneLifetime(membraneLifetime) }}</output>
+        </div>
+        <input
+          id="membrane-lifetime"
+          v-model.number="membraneLifetime"
+          type="range"
+          :min="MEMBRANE_LIFETIME_RANGE.min"
+          :max="MEMBRANE_LIFETIME_RANGE.max"
+          :step="MEMBRANE_LIFETIME_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="membraneLifetimeError" class="error">{{ membraneLifetimeError }}</small>
+      </div>
+      <div v-if="inTypeGroup('membrane-spread')" class="field">
+        <div class="field-head">
+          <label for="membrane-spread">Spread</label>
+          <InfoPopover label="spread" :text="membraneSpreadHelp" />
+          <output class="slider-value" for="membrane-spread">{{ formatMembraneSpread(membraneSpread) }}</output>
+        </div>
+        <input
+          id="membrane-spread"
+          v-model.number="membraneSpread"
+          type="range"
+          :min="MEMBRANE_SPREAD_RANGE.min"
+          :max="MEMBRANE_SPREAD_RANGE.max"
+          :step="MEMBRANE_SPREAD_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="membraneSpreadError" class="error">{{ membraneSpreadError }}</small>
       </div>
 
       <div v-if="inTypeGroup('vote-limit')" class="field">

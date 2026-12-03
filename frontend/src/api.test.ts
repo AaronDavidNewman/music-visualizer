@@ -24,6 +24,11 @@ const SETTINGS: JobSettings = {
   spirographHistory: 6,
   spirographFade: 0.6,
   spirographLoudInside: true,
+  ripplesSources: 4,
+  ripplesLifetime: 2.5,
+  membraneSources: 5,
+  membraneLifetime: 4.5,
+  membraneSpread: 0.15,
   voteLimit: 35,
   halfLife: 3.25,
   keyHalfLife: 24,
@@ -79,6 +84,11 @@ describe("the request that submitJob sends", () => {
       spirograph_history: "6",
       spirograph_fade: "0.6",
       spirograph_loud_inside: "true",
+      ripples_sources: "4",
+      ripples_lifetime: "2.5",
+      membrane_sources: "5",
+      membrane_lifetime: "4.5",
+      membrane_spread: "0.15",
       vote_limit: "35",
       half_life: "3.25",
       key_half_life: "24",
@@ -340,5 +350,21 @@ describe("the request for Spirograph (feature 046)", () => {
   it("sends Loud notes inside as true or false", async () => {
     expect((await posted({ ...SETTINGS, spirographLoudInside: true })).spirograph_loud_inside).toBe("true");
     expect((await posted({ ...SETTINGS, spirographLoudInside: false })).spirograph_loud_inside).toBe("false");
+  });
+});
+
+describe("the request for Ripples (feature 052)", () => {
+  it("sends its two settings as text with every type", async () => {
+    const ripples = await posted({ ...SETTINGS, imageType: "ripples", ripplesSources: 12, ripplesLifetime: 7.5 });
+    expect([ripples.image_type, ripples.ripples_sources, ripples.ripples_lifetime]).toEqual(["ripples", "12", "7.5"]);
+    expect((await posted({ ...SETTINGS, imageType: "contour" })).ripples_sources).toBe("4");
+  });
+});
+
+describe("the request for Membrane (feature 053)", () => {
+  it("sends its three settings as text with every type", async () => {
+    const membrane = await posted({ ...SETTINGS, imageType: "membrane", membraneSources: 12, membraneLifetime: 7.5, membraneSpread: 0.3 });
+    expect([membrane.image_type, membrane.membrane_sources, membrane.membrane_lifetime, membrane.membrane_spread]).toEqual(["membrane", "12", "7.5", "0.3"]);
+    expect((await posted({ ...SETTINGS, imageType: "contour" })).membrane_spread).toBe("0.15");
   });
 });

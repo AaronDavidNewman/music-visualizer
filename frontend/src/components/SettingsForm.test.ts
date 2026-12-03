@@ -95,9 +95,9 @@ describe("the settings removed by feature 043 (window spacing, smoothing, smooth
 });
 
 describe("the image type controls", () => {
-  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord and Spirograph in a dropdown that starts at Contour, with a label and an info button", async () => {
+  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Spirograph, Ripples and Membrane in a dropdown that starts at Contour, with a label and an info button", async () => {
     const html = await render();
-    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Spirograph"]);
+    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Spirograph", "Ripples", "Membrane"]);
     const select = html.match(new RegExp(`<select id="image-type"[^>]*>([^]*?)</select>`));
     expect(select![1]).toMatch(/<option value="contour"[^>]*selected/);
     for (const removed of ["tiles", "blended", "circles", "circles_paint", "concentric"]) expect(select![1]).not.toContain(`<option value="${removed}"`);
@@ -373,7 +373,7 @@ describe("the groups of the chosen image type (Story 2)", () => {
 
 
   it("keeps the groups of the types in one list, shown by the group model", () => {
-    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
+    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"]');
     for (const removed of ["circleUnit", "circleRadius", "circleResize", "circleMemory", "circleNotes", "blendWidth"]) expect(formSource, removed).not.toContain(removed);
   });
 
@@ -886,7 +886,7 @@ describe("the page for Chromatic Decay (feature 035)", () => {
     expect(formSource).toContain("validateChromaticRate(chromaticRate.value)");
     expect(formSource).toMatch(/!decayRateError\.value &&\s+!chromaticRateError\.value &&/); // an invalid rate blocks Create frames
     expect(formSource).toContain('(inTypeGroup("chromatic-decay-rate") && !!chromaticRateError.value)');
-    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"]');
+    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"]');
   });
 });
 
@@ -1286,7 +1286,7 @@ describe("the page for Spirograph (feature 046)", () => {
       'inTypeGroup("spirograph-history") && !!spirographHistoryError.value',
       "spirographNotes: spirographNotes.value",
       "spirographHistory: spirographHistory.value",
-      "heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value)",
+      "heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value, ripplesSources.value, membraneSources.value)",
     ]) {
       expect(formSource, piece).toContain(piece);
     }
@@ -1431,5 +1431,90 @@ describe("the Glow and trails group (feature 051)", () => {
     expect(formSource).toMatch(/!backgroundError\.value &&\s+!glowError\.value &&\s+!trailError\.value &&/);
     expect(formSource).toContain("const glowError = computed(() => (glowTrailsApply.value ? validateGlow(glow.value) : null));");
     expect(formSource).toContain("const glowTrailsProblem = computed(() => !!(glowError.value || trailError.value));");
+  });
+});
+
+import { ripplesLifetimeHelp, ripplesSourcesHelp } from "../utilities/help";
+
+describe("the page for Ripples (feature 052)", () => {
+  it("has the two sliders in the Ripples group, with their limits, defaults, readouts and help", async () => {
+    const html = await renderType("ripples");
+    const tag = (id: string) => html.match(new RegExp(`<input id="${id}"[^>]*>`))?.[0] ?? "";
+    for (const piece of ['type="range"', 'min="1"', 'max="12"', 'step="1"', 'value="6"']) expect(tag("ripples-sources"), piece).toContain(piece);
+    for (const piece of ['type="range"', 'min="1"', 'max="8"', 'step="0.5"', 'value="3"']) expect(tag("ripples-lifetime"), piece).toContain(piece);
+    expect(html).toMatch(/<label[^>]*for="ripples-sources"[^>]*>Number of sources<\/label>/);
+    expect(html).toMatch(/<label[^>]*for="ripples-lifetime"[^>]*>Ring lifetime<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="ripples-sources"[^>]*>6 notes<\/output>/);
+    expect(html).toMatch(/<output[^>]*for="ripples-lifetime"[^>]*>3 s<\/output>/);
+    for (const help of [ripplesSourcesHelp, ripplesLifetimeHelp]) expect(html).toContain(help);
+    expect(html).toContain('data-group="ripples"');
+    expect(html).toContain('data-group="held-notes"');
+  });
+
+  it("has no Local peaks, Background or Glow and trails, and the sliders are not shown for the other types", async () => {
+    const html = await renderType("ripples");
+    for (const group of ["concentric-peaks", "local-peaks", "background", "glow-trails", "image-smoothing"]) expect(html, group).not.toContain(`data-group="${group}"`);
+    for (const type of ["contour", "spirograph", "polychord"]) expect(await renderType(type), type).not.toContain('id="ripples-sources"');
+  });
+
+  it("keeps the two values, checks them, blocks Create frames on a wrong one, sends them, and limits k by the sources", () => {
+    for (const piece of [
+      "const ripplesSources = ref<number>(DEFAULT_RIPPLES_SOURCES)",
+      "const ripplesLifetime = ref<number>(DEFAULT_RIPPLES_LIFETIME)",
+      "validateRipplesSources(ripplesSources.value)",
+      "validateRipplesLifetime(ripplesLifetime.value)",
+      "!ripplesSourcesError.value",
+      "!ripplesLifetimeError.value",
+      'inTypeGroup("ripples-sources") && !!ripplesSourcesError.value',
+      'inTypeGroup("ripples-lifetime") && !!ripplesLifetimeError.value',
+      "ripplesSources: ripplesSources.value",
+      "ripplesLifetime: ripplesLifetime.value",
+    ]) {
+      expect(formSource, piece).toContain(piece);
+    }
+  });
+});
+
+import { membraneLifetimeHelp, membraneSourcesHelp, membraneSpreadHelp } from "../utilities/help";
+
+describe("the page for Membrane (feature 053)", () => {
+  it("has the three sliders in the Membrane group, with their limits, defaults, readouts and help", async () => {
+    const html = await renderType("membrane");
+    const tag = (id: string) => html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? "";
+    for (const piece of ['type="range"', 'min="1"', 'max="12"', 'step="1"', 'value="6"']) expect(tag("membrane-sources"), piece).toContain(piece);
+    for (const piece of ['type="range"', 'min="1"', 'max="8"', 'step="0.5"', 'value="3"']) expect(tag("membrane-lifetime"), piece).toContain(piece);
+    for (const piece of ['type="range"', 'min="0.02"', 'max="0.3"', 'step="0.01"', 'value="0.1"']) expect(tag("membrane-spread"), piece).toContain(piece);
+    expect(html).toMatch(/<label[^>]*for="membrane-spread"[^>]*>Spread<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="membrane-sources"[^>]*>6 notes<\/output>/);
+    expect(html).toMatch(/<output[^>]*for="membrane-lifetime"[^>]*>3 s<\/output>/);
+    expect(html).toMatch(/<output[^>]*for="membrane-spread"[^>]*>10%<\/output>/);
+    for (const help of [membraneSourcesHelp, membraneLifetimeHelp, membraneSpreadHelp]) expect(html).toContain(help);
+    expect(html).toContain('data-group="membrane"');
+    expect(html).toContain('data-group="held-notes"');
+  });
+
+  it("has no Local peaks, Background or Glow and trails, no Ripples sliders, and its sliders are not shown for the other types", async () => {
+    const html = await renderType("membrane");
+    for (const group of ["concentric-peaks", "local-peaks", "background", "glow-trails", "image-smoothing", "ripples"]) expect(html, group).not.toContain(`data-group="${group}"`);
+    expect(html).not.toContain('id="ripples-sources"');
+    for (const type of ["contour", "ripples", "spirograph"]) expect(await renderType(type), type).not.toContain('id="membrane-sources"');
+  });
+
+  it("keeps the three values, checks them, blocks Create frames on a wrong one, sends them, and limits k by the sources", () => {
+    for (const piece of [
+      "const membraneSources = ref<number>(DEFAULT_MEMBRANE_SOURCES)",
+      "const membraneLifetime = ref<number>(DEFAULT_MEMBRANE_LIFETIME)",
+      "const membraneSpread = ref<number>(DEFAULT_MEMBRANE_SPREAD)",
+      "validateMembraneSpread(membraneSpread.value)",
+      "!membraneSourcesError.value",
+      "!membraneLifetimeError.value",
+      "!membraneSpreadError.value",
+      'inTypeGroup("membrane-spread") && !!membraneSpreadError.value',
+      "membraneSources: membraneSources.value",
+      "membraneLifetime: membraneLifetime.value",
+      "membraneSpread: membraneSpread.value",
+    ]) {
+      expect(formSource, piece).toContain(piece);
+    }
   });
 });

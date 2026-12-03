@@ -238,7 +238,7 @@ def test_a_bad_wave_count_is_refused_for_every_type_before_anything_is_written(t
 
 
 # Energy graphs, Rhythm Circles and Polychord need their own data to be drawn (features 034, 038 and 042: ``energy``, ``rhythm``, ``polychord``), which these frames do not have; their own tests show that they ignore every setting
-@pytest.mark.parametrize("image_type", [t for t in IMAGE_TYPES if t not in ("contour", "energy-graphs", "rhythm-circles", "polychord")])
+@pytest.mark.parametrize("image_type", [t for t in IMAGE_TYPES if t not in ("contour", "energy-graphs", "rhythm-circles", "polychord", "ripples", "membrane")])  # those need their own data
 def test_the_wave_count_has_no_effect_on_the_other_types(tmp_path, image_type):
     values = note_frames(5)
     beat = np.linspace(0, 1, 5)

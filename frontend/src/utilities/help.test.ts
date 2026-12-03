@@ -583,3 +583,37 @@ describe("the Glow and Trail length help (feature 051)", () => {
     }
   });
 });
+
+import { imageTypeHelp as typeHelp, ripplesLifetimeHelp, ripplesSourcesHelp } from "./help";
+
+describe("the help of Ripples (feature 052)", () => {
+  it("explains the number of sources and the ring lifetime", () => {
+    for (const text of ["1 to 12 (default 6)", "Only used by Ripples", "steady wave", "Every note start sends out a ring"]) expect(ripplesSourcesHelp).toContain(text);
+    for (const text of ["1 to 8 seconds (default 3)", "Only used by Ripples", "faded away completely"]) expect(ripplesLifetimeHelp).toContain(text);
+  });
+
+  it("describes Ripples in the image type help, after Spirograph, with nothing the page would have to escape", () => {
+    const part = typeHelp.slice(typeHelp.indexOf("Ripples:"), typeHelp.indexOf("Membrane:"));
+    expect(typeHelp.indexOf("Ripples:")).toBeGreaterThan(typeHelp.indexOf("Spirograph:"));
+    for (const text of ["order of fifths", "a ring spreads out", "gentle steady wave", "Ring lifetime", "lit from the upper left", "graphics card", "no background"]) expect(part).toContain(text);
+    expect(part).not.toMatch(/[<>&'"]/);
+  });
+});
+
+import { membraneLifetimeHelp, membraneSourcesHelp, membraneSpreadHelp } from "./help";
+
+describe("the help of Membrane (feature 053)", () => {
+  it("says what the three settings do, with nothing the page would have to escape", () => {
+    for (const text of ["1 to 12 (default 6)", "Only used by Membrane", "steady wave"]) expect(membraneSourcesHelp).toContain(text);
+    for (const text of ["1 to 8 seconds (default 3)", "Only used by Membrane", "faded away completely"]) expect(membraneLifetimeHelp).toContain(text);
+    for (const text of ["2% to 30% (default 10%)", "Only used by Membrane", "widens"]) expect(membraneSpreadHelp).toContain(text);
+    for (const help of [membraneSourcesHelp, membraneLifetimeHelp, membraneSpreadHelp]) expect(help).not.toMatch(/[<>&'"]/);
+  });
+
+  it("describes Membrane in the image type help, last, with nothing the page would have to escape", () => {
+    const part = typeHelp.slice(typeHelp.indexOf("Membrane:"));
+    expect(typeHelp.indexOf("Membrane:")).toBeGreaterThan(typeHelp.indexOf("Ripples:"));
+    for (const text of ["struck drum", "train of crests", "edges reflect", "upside down", "graphics card", "no background"]) expect(part).toContain(text);
+    expect(part).not.toMatch(/[<>&'"]/);
+  });
+});

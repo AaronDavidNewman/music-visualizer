@@ -33,6 +33,10 @@ export const GROUPS: readonly GroupDefinition[] = [
   { id: "polychord", title: "Polychord", controls: ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"] },
   // Spirograph (feature 046): the notes tracked in each frame, the history of frames in a picture and how fast it fades; the beat sets the turns and the big circle, so the Local peaks group (Minimum distance) follows
   { id: "spirograph", title: "Spirograph", controls: ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"] },
+  // Ripples (feature 052): the notes that keep a steady wave and how long a ring lives; Held notes follows
+  { id: "ripples", title: "Ripples", controls: ["ripples-sources", "ripples-lifetime"] },
+  // Membrane (feature 053): the same two settings as Ripples (its own values) and how fast a train of crests widens; Held notes follows
+  { id: "membrane", title: "Membrane", controls: ["membrane-sources", "membrane-lifetime", "membrane-spread"] },
   // Rhythm Circles (feature 047): the Vote limit of the tempos voted from the starts of the notes; Local peaks (Minimum distance) follows (no Held notes: the starts do not come from the loudest notes since the fourth round)
   { id: "rhythm-circles", title: "Rhythm Circles", controls: ["vote-limit"] },
   // Energy graphs (feature 048): the Decay half-life of the recent notes, and (feature 049) the Key half-life of the key votes, in seconds
@@ -55,7 +59,7 @@ export const GROUPS: readonly GroupDefinition[] = [
 ];
 
 /** The ids of the groups that belong to one image type: exactly one of them follows the Image type group. */
-const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles"];
+const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"];
 
 const byId = new Map(GROUPS.map((g) => [g.id, g]));
 

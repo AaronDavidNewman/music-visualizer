@@ -21,10 +21,15 @@ that starts at the center and bends by the circle of fifths, repeated as copies 
 says), the whole picture turning, every link in one color taken from the current tempo (``polychord.py``). ``spirograph``
 draws the loudest notes of the last few frames as spirograph curves, a circle rolling inside a circle, one curve for each
 note of each frame (their value and place in the pitch range set its size, loops and one of 13 colors), on black
-(``spirograph.py``). (Tiles,
+(``spirograph.py``). ``ripples`` (feature 052) draws the notes as wave sources on water, each at its letter's place on the circle of
+fifths with a wavelength set by its pitch: a note start sends out a ring, the held loudest notes keep a gentle steady wave, the rings
+interfere and fade, and the water is colored by the colormap and lit from the upper left; the first type drawn on the graphics card
+(``ripples.py``, ``ripple_gpu.py``). ``membrane`` (feature 053) is the same sources and steady waves on a struck drumhead: a note
+start sends out a widening train of crests (long crests ahead, fine ones behind), and every wave reflects upside down off the edges
+of the picture, which is the whole drumhead (``membrane.py``, ``membrane_gpu.py``). (Tiles,
 blended tiles, circles, circles paint and concentric, the first five kinds of picture, were removed in feature 040.)
 
-No data processing: this module only holds the names of the ten kinds of picture (``IMAGE_TYPES``), the default and
+No data processing: this module only holds the names of the twelve kinds of picture (``IMAGE_TYPES``), the default and
 the check of a name; the map of how each kind is made from an uploaded file is the pipeline overview below.
 
 Pipeline overview:
@@ -64,6 +69,9 @@ Pipeline overview:
                  ``(frames, 12)`` and ``KeyLevels`` ``(frames, 12)`` for the signature and the energy rows). Needs the
                  ANALYZE windows and the two channels, the
                  Decay half-life and the Key half-life; made in the same call as AVERAGE, right after it.
+               * STARTS (feature 052): ``ripples.ripple_starts()`` (the starts of ``note_onsets.start_moments()``, the rise of each note
+                 ``note_onsets.note_rises()``, then ``recent_notes.start_amounts()``) - a ``RippleStarts``: ``StartTimes`` ``(starts,)``
+                 and ``StartAmounts`` ``(starts, 84)``. Needs the ANALYZE windows and the two channels. Ripples and Membrane.
     AVERAGE  - ``frame_rendering.average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the windows each
                frame owns (the windows that start in its period; the latest earlier window when none does). This is
                the only smoothing of the note data: the frame rate decides how many windows each frame averages, and
@@ -201,9 +209,31 @@ Pipeline overview:
            radius of its own entry's ``PeakPercents``: ``SpiroCurves`` ``(curves, 1000, 2)``, with ``ColorNumbers`` ``(curves,)``
            from ``spirograph.color_numbers()`` and ``CurveWidths`` ``(curves,)``),
            then ``spirograph._frame()``: all the curves in one ``LineCollection`` on black: ``Pictures``.
+    ripples - MEASURE: STARTS (no beat). Settings that apply: Number of sources (1 to 12), Ring lifetime (1 to 8 s), Extra notes (k),
+    the colormap. No background (the water fills the picture), no glow or trails.
+      DRAW:
+        1. ``ripples.steady_values()`` - ``SteadyValues`` ``(frames, 84)``: the value of each of the held loudest notes of each frame
+           (``held_notes.hold_loudest()``: ``LoudestIndices`` ``(frames, sources)``), 0 for the other notes.
+        2. ``ripples.source_places()`` and ``ripples.wavelengths()`` - ``SourcePlaces`` ``(84, 2)`` and ``Wavelengths`` ``(84,)``.
+        3. ``ripples.write_ripples_frames()`` - for each frame ``ripples.frame_profiles()`` (the steady waves and the start rings by
+           distance, faded by age: ``RadialProfiles`` ``(sources, 2048)``, ``SourceNotes`` ``(sources,)``), then on the graphics card
+           ``ripple_gpu.RippleRenderer.render()``, or with numpy ``ripples.wave_field()`` (``WaveField`` ``(height, width)``,
+           ``WaveSlopes`` ``(height, width, 2)``) and ``ripples.shade()``: ``Pictures``.
+    membrane - MEASURE: STARTS (no beat). Settings that apply: Number of sources (1 to 12), Ring lifetime (1 to 8 s), Spread (0.02 to
+    0.3), Extra notes (k), the colormap. No background (the drumhead fills the picture), no glow
+    or trails.
+      DRAW:
+        1. ``ripples.steady_values()`` - ``SteadyValues`` ``(frames, 84)``, as ripples.
+        2. ``membrane.image_sources()`` - ``ImageSources`` ``(12, 9, 3)``: each letter's source and its mirror images across the edges
+           and corners of the picture, with the sign of what comes back.
+        3. ``membrane.write_membrane_frames()`` - for each frame ``membrane.frame_profiles()`` (the steady waves and the trains of
+           crests by distance, each train softened by ``membrane.train_limit()``: ``TrainProfiles`` ``(sources, 2, 2048)``,
+           ``SourceNotes`` ``(sources,)``), then on the graphics card ``membrane_gpu.MembraneRenderer.render()``, or with numpy
+           ``membrane.wave_field()`` (the waves of each source's nine images: ``WaveField``, ``WaveSlopes``) and ``ripples.shade()``:
+           ``Pictures``.
 
-    The eight types that take the n loudest notes (decay, decay-exp, polar-chords, chromatic-decay, chromatic-wireframe,
-    polychord, spirograph and rhythm-circles, the last for the starts of its voted tempos: 5 notes) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
+    The types that take the n loudest notes (decay, decay-exp, polar-chords, chromatic-decay, chromatic-wireframe,
+    polychord, spirograph, ripples and membrane (the notes with a steady wave)) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
     of the frame before keeps its place while it is among the loudest n + k and still sounds, k being the Extra notes setting
     (1 to n, at most 8; the job passes 2 when the request does not say). A louder note that is not held waits for a free place.
 
@@ -223,6 +253,8 @@ IMAGE_TYPES = (
     "chromatic-wireframe",
     "polychord",
     "spirograph",
+    "ripples",
+    "membrane",
 )
 DEFAULT_IMAGE_TYPE = "contour"
 

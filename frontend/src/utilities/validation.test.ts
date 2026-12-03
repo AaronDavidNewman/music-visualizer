@@ -132,7 +132,7 @@ describe("threshold", () => {
 describe("image type", () => {
   const values = IMAGE_TYPES.map((t) => t.value as string);
 
-  it("offers Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord and Spirograph in that order and starts at contour", () => {
+  it("offers Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Spirograph, Ripples and Membrane in that order and starts at contour", () => {
     expect(IMAGE_TYPES.map((t) => [t.value, t.label])).toEqual([
       ["contour", "Contour"],
       ["decay", "Decay"],
@@ -144,6 +144,8 @@ describe("image type", () => {
       ["chromatic-wireframe", "Chromatic Wireframe"],
       ["polychord", "Polychord"],
       ["spirograph", "Spirograph"],
+      ["ripples", "Ripples"],
+      ["membrane", "Membrane"],
     ]);
     expect(DEFAULT_IMAGE_TYPE).toBe("contour");
     expect(imageTypeLabel("contour")).toBe("Contour");
@@ -162,7 +164,7 @@ describe("image type", () => {
   });
 
   it.each(["", "Contour", "contour ", " contour", "contours", "gradient", "contour,decay", "Decay", "decay ", "decays", "decay_exp", "decayexp", "Decay-Exp", "decay-exp ", "decay-", "polar_chords", "polarchords", "Polar-Chords", "polar-chords ", "polar-", "energy_graphs", "energygraphs", "Energy-Graphs", "energy-graphs ", "energy-", "chromatic_decay", "chromaticdecay", "Chromatic-Decay", "chromatic-decay ", "chromatic", "rhythm_circles", "rhythm-circles ", "Rhythm-Circles"])("rejects %j", (v) => {
-    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph.");
+    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.");
   });
 
   it.each(["tiles", "blended", "circles", "circles_paint", "concentric"])("rejects %j, one of the five kinds of picture that were removed", (v) => {
@@ -639,12 +641,12 @@ describe("Rhythm Circles (feature 038)", () => {
 describe("Chromatic Wireframe (feature 039)", () => {
   it("is the eighth image type, with the label Chromatic Wireframe, and is accepted", () => {
     expect(IMAGE_TYPES[7]).toEqual({ value: "chromatic-wireframe", label: "Chromatic Wireframe" });
-    expect(IMAGE_TYPES).toHaveLength(10);
+    expect(IMAGE_TYPES).toHaveLength(12);
     expect(validateImageType("chromatic-wireframe")).toBeNull();
   });
 
   it.each(["chromatic_wireframe", "chromaticwireframe", "Chromatic-Wireframe", "chromatic-wireframe ", " chromatic-wireframe", "wireframe", "chromatic-wire", "CHROMATIC-WIREFRAME"])("refuses the near miss %j", (v) => {
-    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph.");
+    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.");
   });
 
   it("uses the settings of Chromatic Decay: the Local peaks always, and none of the grid, layout, beat, decay, wave or blend settings", () => {
@@ -680,15 +682,15 @@ import {
 } from "./validation";
 
 describe("Polychord (feature 042)", () => {
-  it("is the ninth of the ten image types, with the label Polychord, and is accepted", () => {
-    expect(IMAGE_TYPES[IMAGE_TYPES.length - 2]).toEqual({ value: "polychord", label: "Polychord" });
-    expect(IMAGE_TYPES).toHaveLength(10);
+  it("is the ninth of the twelve image types, with the label Polychord, and is accepted", () => {
+    expect(IMAGE_TYPES[8]).toEqual({ value: "polychord", label: "Polychord" });
+    expect(IMAGE_TYPES).toHaveLength(12);
     expect(validateImageType("polychord")).toBeNull();
   });
 
   it.each(["Polychord", "poly-chord", "poly_chord", "polychord ", " polychord", "chord", "POLYCHORD"])("refuses the near miss %j", (v) => {
     expect(validateImageType(v)).toBe(
-      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph.",
+      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.",
     );
   });
 
@@ -754,7 +756,7 @@ describe("Polychord (feature 042)", () => {
 });
 
 describe("extra notes (feature 044)", () => {
-  const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph"]; // not Rhythm Circles: its starts come from the rise of the notes since the fourth round of feature 047
+  const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane"]; // and Ripples and Membrane (features 052 and 053, their steady waves); // not Rhythm Circles: its starts come from the rise of the notes since the fourth round of feature 047
 
   it("is a whole number from 1 to 8 in steps of 1, defaulting to 2", () => {
     expect(EXTRA_NOTES_RANGE).toEqual({ min: 1, max: 8, step: 1 });
@@ -825,16 +827,16 @@ import {
 } from "./validation";
 
 describe("Spirograph (feature 046)", () => {
-  it("is the last of the ten image types, with the label Spirograph, and is accepted", () => {
-    expect(IMAGE_TYPES[IMAGE_TYPES.length - 1]).toEqual({ value: "spirograph", label: "Spirograph" });
-    expect(IMAGE_TYPES).toHaveLength(10);
+  it("is the tenth of the twelve image types, with the label Spirograph, and is accepted", () => {
+    expect(IMAGE_TYPES[9]).toEqual({ value: "spirograph", label: "Spirograph" });
+    expect(IMAGE_TYPES).toHaveLength(12);
     expect(validateImageType("spirograph")).toBeNull();
     expect(imageTypeLabel("spirograph")).toBe("Spirograph");
   });
 
   it.each(["Spirograph", "spiro", "spirograph ", " spirograph", "spiro-graph", "SPIROGRAPH"])("refuses the near miss %j", (v) => {
     expect(validateImageType(v)).toBe(
-      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph.",
+      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.",
     );
   });
 
@@ -1023,5 +1025,130 @@ describe("Glow and Trail length (feature 051)", () => {
     expect(formatTrail(1)).toBe("1 s");
     expect(formatTrail(0.30000000000000004)).toBe("0.3 s");
     expect(formatTrail(0)).toBe("off");
+  });
+});
+
+import {
+  DEFAULT_RIPPLES_LIFETIME,
+  DEFAULT_RIPPLES_SOURCES,
+  RIPPLES_LIFETIME_RANGE,
+  RIPPLES_SOURCES_RANGE,
+  formatRipplesLifetime,
+  formatRipplesSources,
+  hasGlowTrails as hasGlowTrailsOf,
+  hasBackground as hasBackgroundOf,
+  heldNotesCount as heldNotesCountOf,
+  usesHeldNotes as usesHeldNotesOf,
+  isRipplesType,
+  validateRipplesLifetime,
+  validateRipplesSources,
+  IMAGE_TYPES as ALL_TYPES,
+} from "./validation";
+
+describe("Ripples (feature 052)", () => {
+  it("is the eleventh of the twelve image types, with the label Ripples, and has no background", () => {
+    expect(ALL_TYPES[10]).toEqual({ value: "ripples", label: "Ripples" });
+    expect(isRipplesType("ripples")).toBe(true);
+    expect(isRipplesType("spirograph")).toBe(false);
+    expect(hasBackgroundOf("ripples")).toBe(false);
+    expect(hasGlowTrailsOf("ripples")).toBe(false);
+    expect(usesHeldNotesOf("ripples")).toBe(true);
+  });
+
+  it("has the limits and defaults of its two settings", () => {
+    expect(RIPPLES_SOURCES_RANGE).toEqual({ min: 1, max: 12, step: 1 });
+    expect(DEFAULT_RIPPLES_SOURCES).toBe(6);
+    expect(RIPPLES_LIFETIME_RANGE).toEqual({ min: 1, max: 8, step: 0.5 });
+    expect(DEFAULT_RIPPLES_LIFETIME).toBe(3);
+  });
+
+  it.each([1, 6, 12, "7", " 3 "])("accepts %j sources", (v) => expect(validateRipplesSources(v)).toBeNull());
+  it.each([0, 13, 2.5, "", "abc", NaN])("refuses %j sources with the server's message", (v) => {
+    expect(validateRipplesSources(v)).toBe("The number of sources must be a whole number from 1 to 12.");
+  });
+
+  it.each([1, 3, 8, 2.5, "4.5"])("accepts a lifetime of %j", (v) => expect(validateRipplesLifetime(v)).toBeNull());
+  it.each([0.5, 8.5, 0, "", "x", NaN])("refuses a lifetime of %j with the server's message", (v) => {
+    expect(validateRipplesLifetime(v)).toBe("The ring lifetime must be a number of seconds from 1 to 8.");
+  });
+
+  it("reads the settings as notes and seconds", () => {
+    expect(formatRipplesSources(6)).toBe("6 notes");
+    expect(formatRipplesSources(1)).toBe("1 note");
+    expect(formatRipplesLifetime(3)).toBe("3 s");
+    expect(formatRipplesLifetime(2.5)).toBe("2.5 s");
+  });
+
+  it("limits k by the smaller of the sources and 8", () => {
+    expect(heldNotesCountOf("ripples", 5, 6, 8, 1)).toBe(1);
+    expect(heldNotesCountOf("ripples", 5, 6, 8, 6)).toBe(6);
+    expect(heldNotesCountOf("ripples", 5, 6, 8, 12)).toBe(8);
+    expect(heldNotesCountOf("spirograph", 5, 6, 5, 1)).toBe(5); // the sources change no other picture
+  });
+});
+
+import {
+  DEFAULT_MEMBRANE_LIFETIME,
+  DEFAULT_MEMBRANE_SOURCES,
+  DEFAULT_MEMBRANE_SPREAD,
+  MEMBRANE_LIFETIME_RANGE,
+  MEMBRANE_SOURCES_RANGE,
+  MEMBRANE_SPREAD_RANGE,
+  formatMembraneLifetime,
+  formatMembraneSources,
+  formatMembraneSpread,
+  isMembraneType,
+  validateMembraneLifetime,
+  validateMembraneSources,
+  validateMembraneSpread,
+} from "./validation";
+
+describe("Membrane (feature 053)", () => {
+  it("is the last of the twelve image types, with the label Membrane, has no background or glow and holds its notes", () => {
+    expect(ALL_TYPES[ALL_TYPES.length - 1]).toEqual({ value: "membrane", label: "Membrane" });
+    expect(isMembraneType("membrane")).toBe(true);
+    expect(isMembraneType("ripples")).toBe(false);
+    expect(hasBackgroundOf("membrane")).toBe(false);
+    expect(hasGlowTrailsOf("membrane")).toBe(false);
+    expect(usesHeldNotesOf("membrane")).toBe(true);
+  });
+
+  it("has the limits and defaults of its three settings", () => {
+    expect(MEMBRANE_SOURCES_RANGE).toEqual({ min: 1, max: 12, step: 1 });
+    expect(DEFAULT_MEMBRANE_SOURCES).toBe(6);
+    expect(MEMBRANE_LIFETIME_RANGE).toEqual({ min: 1, max: 8, step: 0.5 });
+    expect(DEFAULT_MEMBRANE_LIFETIME).toBe(3);
+    expect(MEMBRANE_SPREAD_RANGE).toEqual({ min: 0.02, max: 0.3, step: 0.01 });
+    expect(DEFAULT_MEMBRANE_SPREAD).toBe(0.1);
+  });
+
+  it.each([1, 6, 12, "7"])("accepts %j sources", (v) => expect(validateMembraneSources(v)).toBeNull());
+  it.each([0, 13, 2.5, "", "abc"])("refuses %j sources with the server's message", (v) => {
+    expect(validateMembraneSources(v)).toBe("The Membrane number of sources must be a whole number from 1 to 12.");
+  });
+
+  it.each([1, 3, 8, "4.5"])("accepts a lifetime of %j", (v) => expect(validateMembraneLifetime(v)).toBeNull());
+  it.each([0.5, 8.5, "", NaN])("refuses a lifetime of %j with the server's message", (v) => {
+    expect(validateMembraneLifetime(v)).toBe("The Membrane ring lifetime must be a number of seconds from 1 to 8.");
+  });
+
+  it.each([0.02, 0.1, 0.3, "0.15"])("accepts a spread of %j", (v) => expect(validateMembraneSpread(v)).toBeNull());
+  it.each([0.01, 0.31, 0, "", "x", NaN])("refuses a spread of %j with the server's message", (v) => {
+    expect(validateMembraneSpread(v)).toBe("The Membrane spread must be a number from 0.02 to 0.3.");
+  });
+
+  it("reads the settings as notes, seconds and a percent", () => {
+    expect(formatMembraneSources(6)).toBe("6 notes");
+    expect(formatMembraneSources(1)).toBe("1 note");
+    expect(formatMembraneLifetime(2.5)).toBe("2.5 s");
+    expect(formatMembraneSpread(0.1)).toBe("10%");
+    expect(formatMembraneSpread(0.02)).toBe("2%");
+    expect(formatMembraneSpread(0.3)).toBe("30%");
+  });
+
+  it("limits k by the smaller of its sources and 8", () => {
+    expect(heldNotesCountOf("membrane", 5, 6, 8, 8, 1)).toBe(1);
+    expect(heldNotesCountOf("membrane", 5, 6, 8, 1, 12)).toBe(8);
+    expect(heldNotesCountOf("ripples", 5, 6, 8, 6, 1)).toBe(6); // the Membrane sources change no other picture
   });
 });

@@ -1,0 +1,12 @@
+﻿wrote baseline-frames-052.json: 11 cases, 660 frames
+  contour                  60 frames
+  decay                    60 frames
+  decay-exp                60 frames
+  polar-chords             60 frames
+  energy-graphs            60 frames
+  chromatic-decay          60 frames
+  rhythm-circles           60 frames
+  chromatic-wireframe      60 frames
+  polychord                60 frames
+  spirograph               60 frames
+  contour+beat-coloring    60 frames

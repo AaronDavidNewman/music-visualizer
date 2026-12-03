@@ -18,6 +18,13 @@ import {
   formatPolychordRotation,
   formatSpirographFade,
   formatSpirographLoudInside,
+  formatRipplesSources,
+  formatRipplesLifetime,
+  isRipplesType,
+  formatMembraneSources,
+  formatMembraneLifetime,
+  formatMembraneSpread,
+  isMembraneType,
   formatVoteLimit,
   formatHalfLife,
   formatKeyHalfLife,
@@ -116,6 +123,11 @@ async function onSubmit(chosen: File, settings: JobSettings) {
             <li v-if="isSpirographType(result.image_type)">History length: {{ formatSpirographHistory(result.spirograph_history) }}</li>
             <li v-if="isSpirographType(result.image_type)">History fade: {{ formatSpirographFade(result.spirograph_fade) }}</li>
             <li v-if="isSpirographType(result.image_type)">Loud notes: {{ formatSpirographLoudInside(result.spirograph_loud_inside) }}</li>
+            <li v-if="isRipplesType(result.image_type)">Number of sources: {{ formatRipplesSources(result.ripples_sources) }}</li>
+            <li v-if="isRipplesType(result.image_type)">Ring lifetime: {{ formatRipplesLifetime(result.ripples_lifetime) }}</li>
+            <li v-if="isMembraneType(result.image_type)">Number of sources: {{ formatMembraneSources(result.membrane_sources) }}</li>
+            <li v-if="isMembraneType(result.image_type)">Ring lifetime: {{ formatMembraneLifetime(result.membrane_lifetime) }}</li>
+            <li v-if="isMembraneType(result.image_type)">Spread: {{ formatMembraneSpread(result.membrane_spread) }}</li>
             <li v-if="isRhythmType(result.image_type)">Vote limit: {{ formatVoteLimit(result.vote_limit) }}</li>
             <li v-if="isEnergyType(result.image_type)">Decay half-life: {{ formatHalfLife(result.half_life) }}</li>
             <li v-if="isEnergyType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>

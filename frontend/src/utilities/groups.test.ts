@@ -9,7 +9,7 @@ const COMMON_TOP = ["window-size", "frame-rate", "colormap", "image-type"];
 const BACKGROUND = ["background"]; // feature 050: the last group of every picture but Contour
 const GLOW = ["glow", "trail"]; // feature 051: Spirograph and Polychord, before Background
 const BEAT = ["beat-coloring", "peak-distance"];
-const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046; not Rhythm Circles since the fourth round of feature 047)
+const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046, Ripples feature 052, Membrane feature 053; not Rhythm Circles since the fourth round of feature 047)
 const EXPECTED: Record<string, string[]> = {
   contour: [...COMMON_TOP, "threshold", "notes", "wave-count", "export-obj", ...BEAT, "resolution", "interpolate", "gaussian"],
   decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance", ...BACKGROUND],
@@ -21,10 +21,12 @@ const EXPECTED: Record<string, string[]> = {
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance", ...BACKGROUND], // the controls of Chromatic Decay (feature 039)
   polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 042; feature 051: Glow and trails
   spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
+  ripples: [...COMMON_TOP, "ripples-sources", "ripples-lifetime", "extra-notes"], // feature 052: no beat, no background (the water fills the picture), no glow
+  membrane: [...COMMON_TOP, "membrane-sources", "membrane-lifetime", "membrane-spread", "extra-notes"], // feature 053: as Ripples, with the Spread
 };
 
 describe("the groups", () => {
-  it("are the twenty groups of the data model, with their titles and controls in order", () => {
+  it("are the twenty-three groups of the data model, with their titles and controls in order", () => {
     expect(GROUPS.map((g) => [g.id, g.title, [...g.controls]])).toEqual([
       ["analysis", "Analysis", ["window-size", "frame-rate"]],
       ["colormap", "Colormap", ["colormap"]],
@@ -37,6 +39,8 @@ describe("the groups", () => {
       ["chromatic-wireframe", "Chromatic Wireframe", ["threshold", "chromatic-decay-rate"]],
       ["polychord", "Polychord", ["polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation"]],
       ["spirograph", "Spirograph", ["spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside"]],
+      ["ripples", "Ripples", ["ripples-sources", "ripples-lifetime"]],
+      ["membrane", "Membrane", ["membrane-sources", "membrane-lifetime", "membrane-spread"]],
       ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
       ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
       ["held-notes", "Held notes", ["extra-notes"]],
@@ -70,7 +74,7 @@ describe("the groups shown for each image type", () => {
     if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "spirograph") want.push("concentric-peaks");
     if (type === "contour") want.push("image-smoothing");
     if (type === "polychord" || type === "spirograph") want.push("glow-trails"); // feature 051
-    if (type !== "contour") want.push("background"); // feature 050: last, for every picture but Contour
+    if (type !== "contour" && type !== "ripples" && type !== "membrane") want.push("background"); // feature 050: last, for every picture but Contour (and Ripples and Membrane, features 052 and 053)
     expect(groupsFor(type)).toEqual(want);
   });
 
@@ -495,7 +499,7 @@ describe("the Held notes group (feature 044)", () => {
     expect(rowsOf(controlsIn("held-notes").length)).toEqual([1]);
   });
 
-  it("is shown for exactly the seven pictures that take the n loudest notes, right after the group of the type", () => {
+  it("is shown for exactly the nine pictures that take the n loudest notes, right after the group of the type", () => {
     for (const type of TYPES) {
       const ids = groupsFor(type);
       if (SEVEN.includes(type)) {

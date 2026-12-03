@@ -57,9 +57,9 @@ def spying(monkeypatch):
 # --- choosing it ----------------------------------------------------------------------------------------------------
 
 
-def test_it_is_the_ninth_of_the_ten_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[-2] == TYPE and len(IMAGE_TYPES) == 10
-    assert TYPE_MESSAGE.endswith("rhythm-circles, chromatic-wireframe, polychord, spirograph.")
+def test_it_is_the_ninth_of_the_eleven_image_types_and_the_message_lists_them():
+    assert IMAGE_TYPES[8] == TYPE and len(IMAGE_TYPES) == 12
+    assert TYPE_MESSAGE.endswith("rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.")
 
 
 @pytest.mark.parametrize("name", ["Polychord", "poly-chord", "poly_chord", "polychord ", "chord", "POLYCHORD", ""])
