@@ -1,0 +1,16 @@
+file                   method             tempo   meter  rhythmic     bar
+invention.wav          product           100.0%  100.0%     94.3%       -
+piano-120bpm.wav       product           100.0%  100.0%     99.9%       -
+piano-108bpm.wav       product           100.0%  100.0%     99.3%  100.0%
+piano2-108bpm.wav      product           100.0%  100.0%    100.0%    0.0%
+almost2.wav            product            90.9%  100.0%     46.4%    0.0%
+sonata.wav             product            92.2%   92.5%     91.0%   92.2%
+Thunderer.wav          product            91.2%  100.0%     52.8%    0.0%
+WMTS.wav               product            97.5%  100.0%     96.7%   61.4%
+turnyourlove.wav       product            82.1%  100.0%     96.5%   93.6%
+02_Mean_.wav           product           100.0%  100.0%     99.7%  100.0%
+fotr-intro1-echo.wav   product            89.3%  100.0%     78.3%       -
+female-voice.wav       product                -       -     99.8%       -
+poly1.wav              product           100.0%  100.0%    100.0%       -
+
+ALL                    product            93.1%   99.2%     86.4%   58.8%

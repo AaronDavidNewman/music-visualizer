@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import SettingsForm from "./SettingsForm.vue";
 import formSource from "./SettingsForm.vue?raw";
 import { COLORMAPS, DEFAULT_COLORMAP, IMAGE_TYPES as ALL_IMAGE_TYPES } from "../utilities/validation";
-import { halfLifeHelp, keyHalfLifeHelp, voteLimitHelp } from "../utilities/help";
+import { halfLifeHelp, keyHalfLifeHelp } from "../utilities/help";
 
 const IMAGE_TYPE_VALUES = ALL_IMAGE_TYPES.map((t) => t.value as string);
 import {
@@ -95,9 +95,9 @@ describe("the settings removed by feature 043 (window spacing, smoothing, smooth
 });
 
 describe("the image type controls", () => {
-  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Spirograph, Ripples and Membrane in a dropdown that starts at Contour, with a label and an info button", async () => {
+  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Spirograph, Ripples, Membrane and Music Character in a dropdown that starts at Contour, with a label and an info button", async () => {
     const html = await render();
-    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Spirograph", "Ripples", "Membrane"]);
+    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Spirograph", "Ripples", "Membrane", "Music Character"]);
     const select = html.match(new RegExp(`<select id="image-type"[^>]*>([^]*?)</select>`));
     expect(select![1]).toMatch(/<option value="contour"[^>]*selected/);
     for (const removed of ["tiles", "blended", "circles", "circles_paint", "concentric"]) expect(select![1]).not.toContain(`<option value="${removed}"`);
@@ -373,7 +373,7 @@ describe("the groups of the chosen image type (Story 2)", () => {
 
 
   it("keeps the groups of the types in one list, shown by the group model", () => {
-    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"]');
+    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"]');
     for (const removed of ["circleUnit", "circleRadius", "circleResize", "circleMemory", "circleNotes", "blendWidth"]) expect(formSource, removed).not.toContain(removed);
   });
 
@@ -886,7 +886,7 @@ describe("the page for Chromatic Decay (feature 035)", () => {
     expect(formSource).toContain("validateChromaticRate(chromaticRate.value)");
     expect(formSource).toMatch(/!decayRateError\.value &&\s+!chromaticRateError\.value &&/); // an invalid rate blocks Create frames
     expect(formSource).toContain('(inTypeGroup("chromatic-decay-rate") && !!chromaticRateError.value)');
-    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"]');
+    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"]');
   });
 });
 
@@ -920,43 +920,23 @@ describe("the Threshold of Chromatic Decay (feature 037)", () => {
   });
 });
 
-describe("the page for Rhythm Circles (features 038 and 047)", () => {
-  it("shows Analysis, Colormap, Image type, Rhythm Circles (the Vote limit) and Local peaks (Minimum distance, no checkbox), in this order, and no Held notes", async () => {
+describe("the page for Rhythm Circles (features 038, 047 and 055)", () => {
+  it("shows Analysis, Colormap, Image type and Local peaks (Minimum distance, no checkbox), in this order: no group of its own since the Vote limit went (feature 055), and no Held notes", async () => {
     const groups = groupsOf(await renderType("rhythm-circles"));
     expect(groups.map((g) => [g.id, g.title, g.controls])).toEqual([
       ["analysis", "Analysis", TOP],
       ["colormap", "Colormap", ["colormap"]],
       ["image-type", "Image type", ["image-type"]],
-      ["rhythm-circles", "Rhythm Circles", ["vote-limit"]],
       ["concentric-peaks", "Local peaks", ["peak-distance"]],
       ["background", "Background", ["background"]], // feature 050: last, for every picture but Contour
     ]);
   });
 
-  it("has the Vote limit slider from 1 to 100 in steps of 1, starting at 40, with its label, readout and help, before Minimum distance", async () => {
+  it("has no Vote limit slider and no Extra notes", async () => {
     const html = await renderType("rhythm-circles");
-    const slider = html.match(/<input id="vote-limit"[^>]*>/)?.[0] ?? "";
-    expect(slider).toContain('type="range"');
-    expect(slider).toContain('min="1"');
-    expect(slider).toContain('max="100"');
-    expect(slider).toContain('step="1"');
-    expect(slider).toContain('value="40"'); // the default since the fifth round of feature 047
-    expect(html).toMatch(/<label[^>]*for="vote-limit"[^>]*>Vote limit<\/label>/);
-    expect(html).toMatch(/<output[^>]*for="vote-limit"[^>]*>40<\/output>/); // the default since the fifth round of feature 047
-    expect(html).toContain('aria-label="About vote limit"');
-    expect(html).toContain(voteLimitHelp);
-    expect(html.indexOf('id="vote-limit"')).toBeLessThan(html.indexOf('for="peak-distance"'));
-    expect(html).not.toContain('id="extra-notes"'); // the starts do not come from the loudest notes (fourth round of feature 047)
-    expect(slider).not.toContain("disabled");
-    expect((await renderType("rhythm-circles", true)).match(/<input id="vote-limit"[^>]*>/)?.[0]).toContain("disabled");
-  });
-
-  it("keeps the value in a ref, sends it, checks it and lets an error mark the group and block Create frames", () => {
-    expect(formSource).toContain("const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT)");
-    expect(formSource).toContain("voteLimit: voteLimit.value");
-    expect(formSource).toContain("validateVoteLimit(voteLimit.value)");
-    expect(formSource).toMatch(/!spirographFadeError\.value &&\s+!voteLimitError\.value &&/);
-    expect(formSource).toContain('(inTypeGroup("vote-limit") && !!voteLimitError.value)');
+    expect(html).not.toContain('id="vote-limit"');
+    expect(html).not.toContain('id="extra-notes"');
+    expect(formSource).not.toContain("voteLimit");
   });
 
   it("is shown for no other type", async () => {
@@ -1325,7 +1305,7 @@ describe("the page for Energy graphs (feature 048)", () => {
     expect(formSource).toContain("const halfLife = ref<number>(DEFAULT_HALF_LIFE)");
     expect(formSource).toContain("halfLife: halfLife.value");
     expect(formSource).toContain("validateHalfLife(halfLife.value)");
-    expect(formSource).toMatch(/!voteLimitError\.value &&\s+!halfLifeError\.value &&/);
+    expect(formSource).toMatch(/!spirographFadeError\.value &&\s+!halfLifeError\.value &&/);
     expect(formSource).toContain('(inTypeGroup("half-life") && !!halfLifeError.value)');
   });
 
@@ -1513,6 +1493,39 @@ describe("the page for Membrane (feature 053)", () => {
       "membraneSources: membraneSources.value",
       "membraneLifetime: membraneLifetime.value",
       "membraneSpread: membraneSpread.value",
+    ]) {
+      expect(formSource, piece).toContain(piece);
+    }
+  });
+});
+
+import { musicCharacterResponseHelp } from "../utilities/help";
+
+describe("the page for Music Character (feature 054)", () => {
+  it("has the Response time slider in the Music Character group, with its limits, default, readout and help, and the Background group", async () => {
+    const html = await renderType("music-character");
+    const tag = html.match(/<input[^>]*id="music-character-response"[^>]*>/)?.[0] ?? "";
+    for (const piece of ['type="range"', 'min="1"', 'max="15"', 'step="1"', 'value="4"']) expect(tag, piece).toContain(piece);
+    expect(html).toMatch(/<label[^>]*for="music-character-response"[^>]*>Response time<\/label>/);
+    expect(html).toMatch(/<output[^>]*for="music-character-response"[^>]*>4 s<\/output>/);
+    expect(html).toContain(musicCharacterResponseHelp);
+    expect(html).toContain('data-group="music-character"');
+    expect(html).toContain('data-group="background"');
+  });
+
+  it("has no Held notes, Local peaks or Glow and trails, and its slider is not shown for the other types", async () => {
+    const html = await renderType("music-character");
+    for (const group of ["held-notes", "concentric-peaks", "local-peaks", "glow-trails", "image-smoothing", "membrane"]) expect(html, group).not.toContain(`data-group="${group}"`);
+    for (const type of ["contour", "membrane", "rhythm-circles"]) expect(await renderType(type), type).not.toContain('id="music-character-response"');
+  });
+
+  it("keeps the value, checks it, blocks Create frames on a wrong one and sends it", () => {
+    for (const piece of [
+      "const musicCharacterResponse = ref<number>(DEFAULT_MUSIC_CHARACTER_RESPONSE)",
+      "validateMusicCharacterResponse(musicCharacterResponse.value)",
+      "!musicCharacterResponseError.value",
+      'inTypeGroup("music-character-response") && !!musicCharacterResponseError.value',
+      "musicCharacterResponse: musicCharacterResponse.value",
     ]) {
       expect(formSource, piece).toContain(piece);
     }

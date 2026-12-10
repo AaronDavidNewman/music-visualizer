@@ -42,7 +42,8 @@ Order of operations:
            of the last frames as spirograph curves, ``spirograph.write_spirograph_frames()``, with the three settings);
            ``ripples``: draw from the note values and the starts the job measured (``ripples``) with the two settings and the
            frame rate (``ripples.write_ripples_frames()``, on the graphics card when it can); ``membrane``: the same starts with
-           the three Membrane settings (``membrane.write_membrane_frames()``);
+           the three Membrane settings (``membrane.write_membrane_frames()``); ``music-character``: draw from the levels the job
+           measured (``music_character``, which must have one row for each frame; ``music_character.write_music_character_frames()``);
          * ``contour``: keep the 84 drawn notes and spread the ``note_count`` loudest over them
            (``note_selection.spread_notes()``) - make the grid finer (``resolution.interpolate_grid()``) - hide the
            faint values (``hidden_below()``) - draw the drawn frames (``contour.write_contour_frames()``) - blur them
@@ -75,6 +76,7 @@ from .rhythm_circles import RhythmData, write_rhythm_frames
 from .spirograph import DEFAULT_SPIROGRAPH_SETTINGS, SpirographSettings, check_spirograph_settings, write_spirograph_frames
 from .ripples import DEFAULT_RIPPLES_SETTINGS, RipplesSettings, RippleStarts, check_ripples_settings, write_ripples_frames
 from .membrane import DEFAULT_MEMBRANE_SETTINGS, MembraneSettings, check_membrane_settings, write_membrane_frames
+from .music_character import MusicCharacterData, write_music_character_frames
 from .polar_chords import DEFAULT_POLAR_NOTES, check_polar_notes, polar_bars, write_polar_frames
 from .held_notes import check_extra_notes, notes_of
 from .contour import write_contour_frames
@@ -253,6 +255,7 @@ def write_frames(
     ripples_settings: RipplesSettings = DEFAULT_RIPPLES_SETTINGS,
     membrane: RippleStarts | None = None,
     membrane_settings: MembraneSettings = DEFAULT_MEMBRANE_SETTINGS,
+    music_character: MusicCharacterData | None = None,
 ) -> None:
     """Save one PNG per row of ``frames`` (averaged note values) as ``frame_000000.png`` and up.
 
@@ -277,6 +280,11 @@ def write_frames(
     note start in ``membrane`` (a ``ripples.RippleStarts``; required for this type) sends out a widening train of crests that
     reflects off the edges; ``frame_rate`` is required. ``membrane_settings`` (a ``membrane.MembraneSettings``: sources, lifetime,
     spread) is checked for every image type and used by this one only; the rest is as Ripples.
+
+    ``image_type="music-character"`` (feature 054) draws three bars for how tonal, percussive and rhythmic the music is, each colored
+    by the colormap at its level (see ``music_character``), from ``music_character`` (a ``music_character.MusicCharacterData``, made by
+    the job with the Response time; required for this type, with one row for each frame) on the background; every other setting is
+    checked and ignored.
 
     ``image_type="contour"`` draws the grid of values (the 84 drawn notes, or the finer interpolated grid; the values
     the threshold hides are 0) as a filled contour map in the ``colormap``, with matplotlib (see ``contour``): the
@@ -378,11 +386,11 @@ def write_frames(
     peak) sets the turns and the big circle's radius of the curves of each frame's entry (``spirograph.peak_percents()``). The colormap, ``beat`` and
     ``extra_notes`` apply; every other setting is checked and ignored.
 
-    ``image_type="rhythm-circles"`` draws six concentric notched rings turned by the average and the raw best-voted tempo of the starts of the
-    notes, the tempo of the latest local peak and the rates of change of the three (see ``rhythm_circles``
-    and ``tempo_votes``), from ``rhythm``, the angles ``(frames, 6)`` of every frame made by ``rhythm_circles.rhythm_angles``
-    (required for this type, ignored by the others; it must have one frame for each row of ``frames``). The voting (the Vote limit; the Extra
-    notes play no part) is done before this call, in ``rhythm_angles``. Only the colormap applies; ``extra_notes`` is
+    ``image_type="rhythm-circles"`` draws six concentric notched rings turned by the tempo of the rhythm reading, a bar circle at the top at
+    every downbeat, the tempo of the latest local peak and the rates of change of the three (see ``rhythm_circles`` and ``rhythm_templates``,
+    feature 055), from ``rhythm``, the angles ``(frames, 6)`` of every frame made by ``rhythm_circles.rhythm_angles``
+    (required for this type, ignored by the others; it must have one frame for each row of ``frames``). The reading (the Extra notes play no
+    part) is done before this call, in ``rhythm_angles``. Only the colormap applies; ``extra_notes`` is
     checked (0 to 8) and ignored; every other setting is checked and ignored.
 
     ``image_type="polar-chords"`` draws a polar bar graph (see ``polar_chords``): the ``polar_notes`` loudest notes of a
@@ -512,6 +520,14 @@ def write_frames(
         if frame_rate is None:
             raise ValueError("Membrane needs the frame rate.")
         write_membrane_frames(frames, membrane, membrane_settings, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, frame_rate, extra_notes)
+        return
+    # three bars at the levels in ``music_character`` (the rest of the settings above are checked and not used)
+    if image_type == "music-character":
+        if music_character is None:
+            raise ValueError("Music Character needs its levels.")
+        if music_character.frame_count != len(frames):
+            raise ValueError(f"The Music Character levels have {music_character.frame_count} frames but {len(frames)} were given.")
+        write_music_character_frames(music_character, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # six notched rings turned by ``rhythm`` (the rest of the settings above are checked and not used)
     if image_type == "rhythm-circles":

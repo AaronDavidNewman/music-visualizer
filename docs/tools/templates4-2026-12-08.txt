@@ -1,0 +1,47 @@
+templates4 (step 4: step 3 + flux starts per voice, FR 0.1, added starts never repeats) and current-flux (today's voting on its starts + whole-mix flux starts), 2026-12-08
+rhythmic is a placeholder scale (not tuned)
+
+file                   method             tempo   meter  rhythmic     bar
+invention.wav          templates4        100.0%  100.0%     18.3%       -
+invention.wav          current-flux       95.8%  100.0%         -       -
+invention.wav          current            95.1%  100.0%         -       -
+piano-120bpm.wav       templates4        100.0%  100.0%     80.4%       -
+piano-120bpm.wav       current-flux      100.0%   99.8%         -       -
+piano-120bpm.wav       current            97.4%   85.0%         -       -
+piano-108bpm.wav       templates4        100.0%  100.0%     30.6%  100.0%
+piano-108bpm.wav       current-flux       95.2%   87.5%         -       -
+piano-108bpm.wav       current            78.9%   79.9%         -       -
+piano2-108bpm.wav      templates4        100.0%  100.0%     77.2%    0.0%
+piano2-108bpm.wav      current-flux       97.8%   96.4%         -       -
+piano2-108bpm.wav      current            99.3%  100.0%         -       -
+almost2.wav            templates4         90.9%  100.0%      2.4%    0.0%
+almost2.wav            current-flux       20.1%   56.7%         -       -
+almost2.wav            current            95.4%   95.5%         -       -
+sonata.wav             templates4         92.2%   92.5%      0.0%   92.2%
+sonata.wav             current-flux       52.0%   97.5%         -       -
+sonata.wav             current            71.8%   84.4%         -       -
+Thunderer.wav          templates4         91.2%  100.0%      0.0%    0.0%
+Thunderer.wav          current-flux       42.9%   97.6%         -       -
+Thunderer.wav          current            66.6%   96.0%         -       -
+WMTS.wav               templates4         97.5%  100.0%     44.8%   61.4%
+WMTS.wav               current-flux       62.6%   96.7%         -       -
+WMTS.wav               current            84.1%   84.7%         -       -
+turnyourlove.wav       templates4         82.1%  100.0%      9.7%   93.6%
+turnyourlove.wav       current-flux       41.1%   60.2%         -       -
+turnyourlove.wav       current            91.5%   93.4%         -       -
+02_Mean_.wav           templates4        100.0%  100.0%     21.6%  100.0%
+02_Mean_.wav           current-flux       17.7%   58.2%         -       -
+02_Mean_.wav           current            82.1%   96.9%         -       -
+fotr-intro1-echo.wav   templates4         89.3%  100.0%     55.5%       -
+fotr-intro1-echo.wav   current-flux        3.2%   96.0%         -       -
+fotr-intro1-echo.wav   current            75.2%  100.0%         -       -
+female-voice.wav       templates4             -       -    100.0%       -
+female-voice.wav       current-flux           -       -         -       -
+female-voice.wav       current                -       -         -       -
+poly1.wav              templates4        100.0%  100.0%     32.1%       -
+poly1.wav              current-flux       48.7%   42.7%         -       -
+poly1.wav              current            98.9%   92.8%         -       -
+
+ALL                    templates4         93.1%   99.2%     29.6%   58.8%
+ALL                    current-flux       50.1%   81.3%         -       -
+ALL                    current            85.2%   91.5%         -       -

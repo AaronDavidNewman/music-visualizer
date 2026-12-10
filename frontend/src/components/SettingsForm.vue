@@ -43,7 +43,10 @@ import {
   formatMembraneSources,
   formatMembraneLifetime,
   formatMembraneSpread,
-  DEFAULT_VOTE_LIMIT,
+  DEFAULT_MUSIC_CHARACTER_RESPONSE,
+  MUSIC_CHARACTER_RESPONSE_RANGE,
+  validateMusicCharacterResponse,
+  formatMusicCharacterResponse,
   DEFAULT_HALF_LIFE,
   HALF_LIFE_RANGE,
   DEFAULT_KEY_HALF_LIFE,
@@ -51,7 +54,6 @@ import {
   DEFAULT_SPIROGRAPH_HISTORY,
   DEFAULT_SPIROGRAPH_NOTES,
   SPIROGRAPH_FADE_RANGE,
-  VOTE_LIMIT_RANGE,
   SPIROGRAPH_HISTORY_RANGE,
   SPIROGRAPH_NOTES_RANGE,
   DEFAULT_NOTE_LAYOUT,
@@ -92,7 +94,6 @@ import {
   formatPolychordNotes,
   formatPolychordRotation,
   formatSpirographFade,
-  formatVoteLimit,
   formatHalfLife,
   formatKeyHalfLife,
   formatSpirographHistory,
@@ -114,7 +115,6 @@ import {
   validatePolychordNotes,
   validatePolychordRotation,
   validateSpirographFade,
-  validateVoteLimit,
   validateHalfLife,
   validateKeyHalfLife,
   validateSpirographHistory,
@@ -174,7 +174,7 @@ import {
   membraneSourcesHelp,
   membraneLifetimeHelp,
   membraneSpreadHelp,
-  voteLimitHelp,
+  musicCharacterResponseHelp,
   halfLifeHelp,
   keyHalfLifeHelp,
   spirographHistoryHelp,
@@ -230,7 +230,7 @@ const ripplesLifetime = ref<number>(DEFAULT_RIPPLES_LIFETIME); // how long a rin
 const membraneSources = ref<number>(DEFAULT_MEMBRANE_SOURCES); // the notes with a steady wave of Membrane (feature 053)
 const membraneLifetime = ref<number>(DEFAULT_MEMBRANE_LIFETIME); // how long a train of crests of Membrane lives, in seconds
 const membraneSpread = ref<number>(DEFAULT_MEMBRANE_SPREAD); // how fast a train of crests widens
-const voteLimit = ref<number>(DEFAULT_VOTE_LIMIT); // the most votes of a tempo of Rhythm Circles (feature 047)
+const musicCharacterResponse = ref<number>(DEFAULT_MUSIC_CHARACTER_RESPONSE); // the seconds the bars of Music Character look back over (feature 054)
 const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
 const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE); // the half-life of the key votes of Energy graphs, in seconds (feature 049)
 const extraNotes = ref<number>(DEFAULT_EXTRA_NOTES); // the Extra notes k of the seven pictures that take the n loudest notes (feature 044)
@@ -278,7 +278,7 @@ const ripplesLifetimeError = computed(() => validateRipplesLifetime(ripplesLifet
 const membraneSourcesError = computed(() => validateMembraneSources(membraneSources.value));
 const membraneLifetimeError = computed(() => validateMembraneLifetime(membraneLifetime.value));
 const membraneSpreadError = computed(() => validateMembraneSpread(membraneSpread.value));
-const voteLimitError = computed(() => validateVoteLimit(voteLimit.value));
+const musicCharacterResponseError = computed(() => validateMusicCharacterResponse(musicCharacterResponse.value));
 const halfLifeError = computed(() => validateHalfLife(halfLife.value));
 const keyHalfLifeError = computed(() => validateKeyHalfLife(keyHalfLife.value));
 // n, the number of notes of the chosen picture, limits k; the error only counts for the pictures that use the setting
@@ -313,7 +313,6 @@ const canSubmit = computed(
     !spirographNotesError.value &&
     !spirographHistoryError.value &&
     !spirographFadeError.value &&
-    !voteLimitError.value &&
     !halfLifeError.value &&
     !keyHalfLifeError.value &&
     !extraNotesError.value &&
@@ -322,12 +321,13 @@ const canSubmit = computed(
     !membraneSourcesError.value &&
     !membraneLifetimeError.value &&
     !membraneSpreadError.value &&
+    !musicCharacterResponseError.value &&
     !peakDistanceError.value,
 );
 
 // The groups (feature 020). The group of the chosen image type follows the Image type group; a control the type does not use is not
 // shown. Every value stays in its ref, so it is kept when a group is folded or the type is changed, and is still sent.
-const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"];
+const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"];
 const shownGroups = computed(() => groupsFor(imageType.value));
 const typeGroup = computed(() => shownGroups.value.find((id) => TYPE_GROUP_IDS.includes(id)));
 const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoothing"));
@@ -374,7 +374,7 @@ const typeGroupProblem = computed(
     (inTypeGroup("membrane-sources") && !!membraneSourcesError.value) ||
     (inTypeGroup("membrane-lifetime") && !!membraneLifetimeError.value) ||
     (inTypeGroup("membrane-spread") && !!membraneSpreadError.value) ||
-    (inTypeGroup("vote-limit") && !!voteLimitError.value) ||
+    (inTypeGroup("music-character-response") && !!musicCharacterResponseError.value) ||
     (inTypeGroup("half-life") && !!halfLifeError.value) ||
     (inTypeGroup("key-half-life") && !!keyHalfLifeError.value) ||
     (inTypeGroup("wave-count") && !!waveCountError.value),
@@ -417,7 +417,7 @@ function onSubmit() {
     membraneSources: membraneSources.value,
     membraneLifetime: membraneLifetime.value,
     membraneSpread: membraneSpread.value,
-    voteLimit: voteLimit.value,
+    musicCharacterResponse: musicCharacterResponse.value,
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
     background: backgroundValue.value,
@@ -780,23 +780,22 @@ function onSubmit() {
         />
         <small v-if="membraneSpreadError" class="error">{{ membraneSpreadError }}</small>
       </div>
-
-      <div v-if="inTypeGroup('vote-limit')" class="field">
+      <div v-if="inTypeGroup('music-character-response')" class="field">
         <div class="field-head">
-          <label for="vote-limit">Vote limit</label>
-          <InfoPopover label="vote limit" :text="voteLimitHelp" />
-          <output class="slider-value" for="vote-limit">{{ formatVoteLimit(voteLimit) }}</output>
+          <label for="music-character-response">Response time</label>
+          <InfoPopover label="response time" :text="musicCharacterResponseHelp" />
+          <output class="slider-value" for="music-character-response">{{ formatMusicCharacterResponse(musicCharacterResponse) }}</output>
         </div>
         <input
-          id="vote-limit"
-          v-model.number="voteLimit"
+          id="music-character-response"
+          v-model.number="musicCharacterResponse"
           type="range"
-          :min="VOTE_LIMIT_RANGE.min"
-          :max="VOTE_LIMIT_RANGE.max"
-          :step="VOTE_LIMIT_RANGE.step"
+          :min="MUSIC_CHARACTER_RESPONSE_RANGE.min"
+          :max="MUSIC_CHARACTER_RESPONSE_RANGE.max"
+          :step="MUSIC_CHARACTER_RESPONSE_RANGE.step"
           :disabled="busy"
         />
-        <small v-if="voteLimitError" class="error">{{ voteLimitError }}</small>
+        <small v-if="musicCharacterResponseError" class="error">{{ musicCharacterResponseError }}</small>
       </div>
 
       <div v-if="inTypeGroup('half-life')" class="field">

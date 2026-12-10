@@ -48,8 +48,8 @@ export interface JobResult {
   membrane_sources: number;
   membrane_lifetime: number;
   membrane_spread: number;
-  /** Rhythm Circles: the most votes a tempo can have, 1 to 100 (feature 047); sent and echoed for every picture. */
-  vote_limit: number;
+  /** Music Character (feature 054): the response time in seconds (1 to 15); echoed for every picture. */
+  music_character_response: number;
   /** Energy graphs: the decay half-life of the recent notes in seconds, 0.25 to 10 (feature 048); sent and echoed for every picture. */
   half_life: number;
   /** Energy graphs: the key half-life of the key votes in seconds, 1 to 60 (feature 049); sent and echoed for every picture. */
@@ -120,8 +120,8 @@ export interface JobSettings {
   membraneSources: number;
   membraneLifetime: number;
   membraneSpread: number;
-  /** Rhythm Circles (feature 047): the vote limit, 1 to 100. */
-  voteLimit: number;
+  /** Music Character (feature 054): the response time, 1 to 15 seconds. */
+  musicCharacterResponse: number;
   /** Energy graphs (feature 048): the decay half-life in seconds, 0.25 to 10 in steps of 0.25. */
   halfLife: number;
   /** Energy graphs (feature 049): the key half-life in seconds, a whole number from 1 to 60. */
@@ -173,7 +173,7 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("membrane_sources", String(settings.membraneSources));
   body.append("membrane_lifetime", String(settings.membraneLifetime));
   body.append("membrane_spread", String(settings.membraneSpread));
-  body.append("vote_limit", String(settings.voteLimit));
+  body.append("music_character_response", String(settings.musicCharacterResponse));
   body.append("half_life", String(settings.halfLife));
   body.append("key_half_life", String(settings.keyHalfLife));
   body.append("background", settings.background);

@@ -1,4 +1,6 @@
-"""The ``note_onsets``: when the notes of a file begin, for the tempo voting of Rhythm Circles (feature 047, fourth round).
+"""The ``note_onsets``: when the notes of a file begin, made for the tempo voting of Rhythm Circles (feature 047, fourth round; since feature
+055 the starts of the Energy graphs and of Ripples and Membrane, while Rhythm Circles reads the starts of each voice, ``voice_starts``, which
+uses the functions of this module per register).
 
 The tempos are voted on the time between the starts of notes, so a start that is missing or found twice, or found a few hundredths of a second
 late, spoils a vote. The first three rounds took a start from the held loudest notes (``held_notes.hold_loudest``), which finds a start
@@ -54,7 +56,7 @@ Order of operations:
        the moment of the largest rise of the level of the band near each start, the starts that land on the same moment merged, and
        ``StartOwners`` ``(picked,)``: the start each pick became. ``refine_starts()`` does the same, on the whole mix unless it is given
        the notes.
-    6. Return the starts - ``onset_starts()`` (Rhythm Circles) - ``StartTimes`` ``(starts,)``; or, for the Energy graphs,
+    6. Return the starts - ``onset_starts()`` (the scorer of ``docs/tools``; Rhythm Circles until feature 055) - ``StartTimes`` ``(starts,)``; or, for the Energy graphs and Ripples,
        ``start_moments()`` - ``StartTimes`` ``(starts,)``, ``StartWindows`` ``(picked,)`` (the window of each pick), ``StartOwners``
        ``(picked,)`` and the ``TrillSpans`` ``(spans, 3)`` of step 1.
 """

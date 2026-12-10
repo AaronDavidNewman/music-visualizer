@@ -1,0 +1,18 @@
+SC-009: the bar circle at the downbeats and between frames
+  invention.wav          downbeats   62  worst off a whole turn 2.22e-16  largest step 0.047 (allowed 0.047)  PASS
+  piano-120bpm.wav       downbeats   21  worst off a whole turn 0.00e+00  largest step 0.033 (allowed 0.033)  PASS
+  piano-108bpm.wav       downbeats   30  worst off a whole turn 0.00e+00  largest step 0.030 (allowed 0.030)  PASS
+  piano2-108bpm.wav      downbeats   73  worst off a whole turn 0.00e+00  largest step 0.060 (allowed 0.060)  PASS
+  almost2.wav            downbeats  134  worst off a whole turn 0.00e+00  largest step 0.052 (allowed 0.052)  PASS
+  sonata.wav             downbeats  126  worst off a whole turn 4.44e-16  largest step 0.043 (allowed 0.043)  PASS
+  Thunderer.wav          downbeats  167  worst off a whole turn 0.00e+00  largest step 0.070 (allowed 0.070)  PASS
+  WMTS.wav               downbeats  247  worst off a whole turn 0.00e+00  largest step 0.060 (allowed 0.060)  PASS
+  turnyourlove.wav       downbeats  143  worst off a whole turn 0.00e+00  largest step 0.029 (allowed 0.029)  PASS
+  02_Mean_.wav           downbeats   36  worst off a whole turn 0.00e+00  largest step 0.029 (allowed 0.029)  PASS
+  fotr-intro1-echo.wav   downbeats  343  worst off a whole turn 0.00e+00  largest step 0.080 (allowed 0.080)  PASS
+  female-voice.wav       downbeats   51  worst off a whole turn 0.00e+00  largest step 0.067 (allowed 0.067)  PASS
+  poly1.wav              downbeats   75  worst off a whole turn 2.22e-16  largest step 0.056 (allowed 0.056)  PASS
+SC-007: speed on WMTS.wav
+  Rhythm Circles' reading 21.5 s (before: starts 2.8 s): +18.7 s  PASS
+  Music Character's measures 31.0 s (before 12.6 s): +18.4 s  PASS
+ALL PASS

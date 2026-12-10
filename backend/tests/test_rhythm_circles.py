@@ -1,10 +1,11 @@
-"""The numbers of the ``rhythm-circles`` image type (features 038, 040 and 047): the series of the peaks, the speeds, the angles and the six columns.
+"""The numbers of the ``rhythm-circles`` image type (features 038, 040, 047 and 055): the series of the peaks, the tempo and the bar, the speeds,
+the angles and the six columns.
 
 Every expectation is worked out here with plain loops or by hand, not with the code under test.
 
-The circles, outer (column 0) to inner (column 5), are three layers, each a level and the rate of change of that level: the average tempo (columns 0, 1: the straight average of the last 5
-first voted tempos), the raw first voted tempo (2, 3) and the local peak's own tempo (4, 5). The voted tempos come from ``tempo_votes`` (tested in ``test_tempo_votes.py``) and the starts from ``note_onsets`` (tested in ``test_note_onsets.py``); here they are taken from them and
-checked by hand on one example. The tests that make their notes in the note strengths alone give the job's audio as silence, so that the starts stay at the middle of their window. The tempo finder of feature 040 is no longer drawn.
+The circles, outer (column 0) to inner (column 5), are three layers, each a level and the rate of change of that level: the tempo of the rhythm
+reading (columns 0, 1), the bar circle that is at the top at every downbeat (2, 3) and the local peak's own tempo (4, 5). The reading comes from
+``rhythm_templates`` (tested in ``test_rhythm_templates.py``); here it is taken from it, and the series made from it are checked by hand.
 """
 
 import math
@@ -14,16 +15,16 @@ import numpy as np
 import pytest
 
 from app.services import rhythm_circles as rc
+from app.services import rhythm_templates as rt
 from app.services import tempo_finder
-from app.services import note_onsets as no
-from app.services import tempo_votes as tv
 from app.services.local_peaks import LocalPeak, LocalPeaks
 
-VOTE_DEFAULTS = (120.0, 0.0, 120.0, 0.0)  # the starting tempo twice, each with no change
+TEMPO_DEFAULTS = (120.0, 0.0)  # the starting tempo, with no change
+BAR_DEFAULTS = (30.0, 0.0)  # a bar of 4 at the starting tempo: 30 bars a minute, with no change
 PEAK_DEFAULTS = (60.0, 0.0)  # the default rate of a peak, with no change
-DEFAULTS = VOTE_DEFAULTS + PEAK_DEFAULTS
-AVERAGE, RAW, PEAK = 0, 2, 4  # the column of the level of each layer; the column after it is the rate of change of that level
-LEVELS = [AVERAGE, RAW, PEAK]
+DEFAULTS = TEMPO_DEFAULTS + BAR_DEFAULTS + PEAK_DEFAULTS
+TEMPO, BAR, PEAK = 0, 2, 4  # the column of the level of each layer; the column after it is the rate of change of that level
+LEVELS = [TEMPO, BAR, PEAK]
 RATES = [column + 1 for column in LEVELS]
 OLD_ANGLES = Path(__file__).resolve().parents[2] / "specs" / "047-rhythm-note-voting" / "tools" / "old_peak_angles.npy"
 
@@ -85,14 +86,15 @@ def quiet(windows):
     return np.zeros(samples, dtype=np.int16), np.zeros(samples, dtype=np.int16)
 
 
-def rhythm(peaks, frame_rate, frames, windows, limit=20):
+def rhythm(peaks, frame_rate, frames, windows):
     """``rhythm_angles`` for note strengths made by hand: the audio is silence (see ``quiet``)."""
-    return rc.rhythm_angles(peaks, frame_rate, frames, windows, *quiet(windows), limit)
+    return rc.rhythm_angles(peaks, frame_rate, frames, windows, *quiet(windows))
 
 
-def starts_of(windows):
-    """The starts of the note strengths made by hand: the middle of each window that begins a note."""
-    return no.pick_onsets(no.onset_rises(windows))
+def reading(moments, tempos, active, downbeats=()):
+    """A hand-made rhythm reading (only the moments, the tempos, the active flags and the downbeats matter to the circles)."""
+    n = len(moments)
+    return rt.RhythmReading(np.asarray(moments, float), np.asarray(tempos, float), np.full(n, 2), np.full(n, 0.5), np.full(n, 4), np.zeros(n), np.asarray(active, bool), np.asarray(downbeats, float), np.zeros(n))
 
 
 def no_peaks(seconds=5):
@@ -102,9 +104,10 @@ def no_peaks(seconds=5):
 # --- the constants ------------------------------------------------------------------------------------------------------
 
 
-def test_there_are_six_circles_in_three_layers_and_the_defaults_are_those_of_the_voted_tempos_and_the_peak():
+def test_there_are_six_circles_in_three_layers_and_the_defaults_are_those_of_the_tempo_the_bar_and_the_peak():
     assert rc.CIRCLES == 6 and rc.LAYERS == 3
-    assert rc.VOTE_DEFAULTS == VOTE_DEFAULTS and rc.PEAK_DEFAULTS == PEAK_DEFAULTS and rc.DEFAULT_SPEEDS == DEFAULTS
+    assert rc.TEMPO_DEFAULTS == TEMPO_DEFAULTS and rc.BAR_DEFAULTS == BAR_DEFAULTS and rc.PEAK_DEFAULTS == PEAK_DEFAULTS
+    assert rc.DEFAULT_SPEEDS == DEFAULTS
 
 
 # --- the series of the peaks, peak by peak ------------------------------------------------------------------------------
@@ -160,7 +163,7 @@ def test_peaks_that_are_not_peaks_are_refused(times, tempos):
 # --- the speeds ---------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("defaults", [VOTE_DEFAULTS, PEAK_DEFAULTS, DEFAULTS])
+@pytest.mark.parametrize("defaults", [TEMPO_DEFAULTS, BAR_DEFAULTS, PEAK_DEFAULTS, DEFAULTS])
 def test_before_the_first_event_and_with_no_events_the_speeds_are_the_defaults_of_the_group(defaults):
     width = len(defaults)
     assert (rc.circle_speeds([], np.zeros((0, width)), [0.0, 1.0, 100.0], defaults) == np.array(defaults)).all()
@@ -198,20 +201,21 @@ def test_at_120_beats_per_minute_a_tempo_circle_and_the_peak_circle_advance_720_
     assert angles[1, 0] - angles[0, 0] == pytest.approx(2.0)  # 2 turns a second = 720 degrees
     assert angles[2, 0] - angles[1, 0] == pytest.approx(4.0)
     assert (angles[:, 1] == 0.0).all()  # the rate circle stands still
-    votes = np.tile(np.array([120.0, 0.0, 120.0, 0.0]), (20, 1))
-    angles = rc.circle_angles(times, votes, np.array([5.0, 6.0, 8.0]), VOTE_DEFAULTS)
-    for column in (0, 2):
-        assert angles[1, column] - angles[0, column] == pytest.approx(2.0)
-        assert angles[2, column] - angles[1, column] == pytest.approx(4.0)
-    assert (angles[:, [1, 3]] == 0.0).all()
+    tempos = np.tile(np.array([120.0, 0.0]), (20, 1))
+    angles = rc.circle_angles(times, tempos, np.array([5.0, 6.0, 8.0]), TEMPO_DEFAULTS)
+    assert angles[1, 0] - angles[0, 0] == pytest.approx(2.0)
+    assert angles[2, 0] - angles[1, 0] == pytest.approx(4.0)
+    assert (angles[:, 1] == 0.0).all()
 
 
 def test_before_the_first_event_the_defaults_turn_at_their_beats_per_minute():
     angles = rc.circle_angles([2.0], rc.peak_series([2.0], [60.0]), np.array([0.0, 0.5, 1.0]), PEAK_DEFAULTS)
     assert angles[:, 0].tolist() == pytest.approx([0.0, 0.5, 1.0])  # 60 beats per minute: a turn a second
     assert (angles[:, 1] == 0.0).all()
-    angles = rc.circle_angles([2.0], np.zeros((1, 4)), np.array([0.0, 0.5, 1.0]), VOTE_DEFAULTS)
+    angles = rc.circle_angles([2.0], np.zeros((1, 2)), np.array([0.0, 0.5, 1.0]), TEMPO_DEFAULTS)
     assert angles[:, 0].tolist() == pytest.approx([0.0, 1.0, 2.0])  # 120: two turns a second
+    angles = rc.circle_angles([2.0], np.zeros((1, 2)), np.array([0.0, 0.5, 1.0]), BAR_DEFAULTS)
+    assert angles[:, 0].tolist() == pytest.approx([0.0, 0.25, 0.5])  # 30 bars a minute: half a turn a second
 
 
 def test_the_angles_start_at_0_and_are_not_wrapped():
@@ -279,11 +283,66 @@ def test_bad_events_moments_or_widths_are_refused(function):
     with pytest.raises(ValueError):
         function([1.0, 2.0, 3.0], series, np.array([1.0]), PEAK_DEFAULTS)  # three times for two rows
     with pytest.raises(ValueError):
-        function([1.0, 2.0], series, np.array([1.0]), VOTE_DEFAULTS)  # two columns for four defaults
+        function([1.0, 2.0], series, np.array([1.0]), DEFAULTS)  # two columns for six defaults
     with pytest.raises(ValueError):
         function([1.0, 2.0], np.zeros((2, 4)), np.array([1.0]), PEAK_DEFAULTS)  # four columns for two defaults
     with pytest.raises(ValueError):
         function([1.0, 2.0], np.zeros((2, 4)), np.array([1.0]))  # the four columns of the earlier versions of the feature, for the six defaults
+
+
+# --- the tempo pair and the bar pair from a reading ---------------------------------------------------------------------
+
+
+def test_the_tempo_series_starts_at_the_first_moment_with_notes_and_its_rate_is_the_change_per_half_second():
+    times, series = rc.tempo_series(reading([0.0, 0.5, 1.0, 1.5, 2.0], [100.0, 100.0, 110.0, 115.0, 115.0], [False, False, True, True, False]))
+    assert times.tolist() == [1.0, 1.5, 2.0]  # from the first active moment on, through the inactive ones after it
+    assert series[:, 0].tolist() == [110.0, 115.0, 115.0]
+    assert series[:, 1].tolist() == pytest.approx([0.0, 10.0, 0.0])  # (115 - 110) / 0.5
+
+
+def test_a_reading_with_no_notes_gives_no_tempo_events_and_the_defaults_turn():
+    times, series = rc.tempo_series(reading([0.0, 0.5], [90.0, 90.0], [False, False]))
+    assert times.shape == (0,) and series.shape == (0, 2)
+    angles = rc.circle_angles(times, series, np.array([0.0, 1.0]), TEMPO_DEFAULTS)
+    assert angles[1, 0] == pytest.approx(2.0)
+
+
+def test_a_worked_example_of_the_bar_series():
+    times, series = rc.bar_series([5.0, 7.0, 9.0])
+    assert times.tolist() == [0.0, 5.0, 7.0, 9.0]
+    # from 0: round(5 x 30 / 60) = 2 turns (2.5 rounds to even) to reach the top at 5 s: 24 a minute; then a turn every 2 s: 30
+    assert series[:, 0].tolist() == pytest.approx([24.0, 30.0, 30.0, 30.0])
+    assert series[:, 1].tolist() == pytest.approx([0.0, 6.0 / 5.0, 0.0, 0.0])  # (30 - 24) / 5 s
+    angles = rc.circle_angles(times, series, np.array([5.0, 7.0, 9.0, 10.0]), BAR_DEFAULTS)
+    assert angles[:, 0].tolist() == pytest.approx([2.0, 3.0, 4.0, 4.5])
+
+
+def test_a_first_downbeat_within_a_second_makes_the_bar_circle_wait_at_the_top_instead_of_whipping_round():
+    times, series = rc.bar_series([0.04, 1.6, 3.2])
+    assert series[0, 0] == 0.0  # round(0.04 x 30 / 60) = 0 turns before the first downbeat
+    angles = rc.circle_angles(times, series, np.array([0.0, 0.02, 0.04, 1.6]), BAR_DEFAULTS)
+    assert angles[:, 0].tolist() == pytest.approx([0.0, 0.0, 0.0, 1.0])
+
+
+def test_the_bar_circle_is_at_the_top_at_every_downbeat_of_random_readings():
+    rng = np.random.default_rng(9)
+    for _ in range(5):
+        downbeats = np.cumsum(0.8 + rng.random(30) * 2.5) + rng.random() * 3
+        times, series = rc.bar_series(downbeats)
+        turns = rc.circle_angles(times, series, downbeats, BAR_DEFAULTS)[:, 0]
+        assert np.allclose(turns, np.round(turns), atol=1e-9)
+        assert (np.diff(np.round(turns)) == 1).all()  # exactly one turn from one downbeat to the next
+
+
+def test_a_first_downbeat_at_0_and_no_downbeats():
+    times, series = rc.bar_series([0.0, 2.0])
+    assert times.tolist() == [0.0, 2.0] and series[:, 0].tolist() == pytest.approx([30.0, 30.0])
+    times, series = rc.bar_series([0.0])
+    assert series[:, 0].tolist() == [30.0]
+    times, series = rc.bar_series([])
+    assert times.shape == (0,) and series.shape == (0, 2)
+    with pytest.raises(ValueError):
+        rc.bar_series([2.0, 1.0])
 
 
 # --- from the peaks and the notes of a file -----------------------------------------------------------------------------
@@ -297,7 +356,7 @@ def three_notes(frames=40):
     return values
 
 
-def test_the_angles_are_six_columns_the_vote_rings_then_the_peak_rings():
+def test_the_angles_are_six_columns_the_tempo_and_bar_rings_from_the_reading_then_the_peak_rings():
     times = [0.5 * i for i in range(1, 9)]
     rates = [60.0] + [120.0] * 7  # the first peak has the default rate, the others 120 beats per minute
     peaks = hand_made_peaks(times, rates)
@@ -308,67 +367,24 @@ def test_the_angles_are_six_columns_the_vote_rings_then_the_peak_rings():
     peak_times = [p.sample / 44100 for p in peaks.peaks]
     peak_rows = rc.peak_series(peak_times, [p.rate for p in peaks.peaks])
     assert np.allclose(data.angles[:, 4:], rc.circle_angles(peak_times, peak_rows, moments, PEAK_DEFAULTS), rtol=1e-12, atol=1e-12)
-    starts = starts_of(values)  # the rows are the 60 ms analysis windows, not the frames
-    raw = tv.leading_tempos(starts, rc.START_RESOLUTION, 20)[:, 0]  # the resolution of the starts: 40 ms; both meters, the last 2 starts (fifth round)
-    vote_rows = tv.vote_series(starts, np.column_stack([tv.average_tempos(raw), raw]))
-    assert np.allclose(data.angles[:, :4], rc.circle_angles(starts, vote_rows, moments, VOTE_DEFAULTS), rtol=1e-12, atol=1e-12)
+    read = rt.rhythm_reading(values, *quiet(values), 44100)  # the rows are the 60 ms analysis windows, not the frames
+    assert np.allclose(data.angles[:, 0:2], rc.circle_angles(*rc.tempo_series(read), moments, TEMPO_DEFAULTS), rtol=1e-12, atol=1e-12)
+    assert np.allclose(data.angles[:, 2:4], rc.circle_angles(*rc.bar_series(read.downbeats), moments, BAR_DEFAULTS), rtol=1e-12, atol=1e-12)
     # once the peaks come every half second at 120 beats per minute the peak circle advances 2 turns a second: 0.2 turns a frame at 10 frames a second
     assert np.diff(data.angles[:, 4])[-5:] == pytest.approx([0.2] * 5, abs=1e-9)
 
 
-def test_a_worked_example_of_the_vote_rings_two_starts_0_6_seconds_apart():
-    # the rows are 60 ms windows: the starts are in windows 0 and 10, at 0.03 s and 0.63 s; the resolution is 40 ms, so 0.6 s gives 2
-    # points to 100 only (a quarter note, within 20 ms; 96 and 104 are 25 and 23 ms off) and 1 point to 76 (a dotted quarter): the first (raw)
-    # tempo is 100; before the second start it is the starting 120, so the average of the two is 110. The frames are 100 a second: 120 of them
-    windows = silent(30)
-    windows[0:3, 40] = 1.0
-    windows[10:13, 45] = 1.0
-    data = rhythm(no_peaks(), 100, 120, windows)
-    angles = data.angles
-    moments = (np.arange(120) + 0.5) / 100
-
-    def slope(column, a, b):
-        return (angles[b, column] - angles[a, column]) * 60.0 / (moments[b] - moments[a])  # revolutions per minute between two frames
-
-    assert slope(0, 5, 55) == pytest.approx(120.0) and slope(2, 5, 55) == pytest.approx(120.0)  # before the second start: the starting tempo twice
-    assert (angles[:63, [1, 3]] == 0.0).all()  # and no change
-    assert slope(0, 70, 110) == pytest.approx(110.0) and slope(2, 70, 110) == pytest.approx(100.0)  # after it: the average (120 + 100) / 2 and the raw tempo
-    assert slope(1, 70, 110) == pytest.approx((110 - 120) / 0.6) and slope(3, 70, 110) == pytest.approx((100 - 120) / 0.6)  # -16.7 and -33.3 revolutions per minute
-    assert slope(4, 0, 110) == pytest.approx(60.0) and (angles[:, 5] == 0.0).all()  # the peak circles: no peaks, the defaults
-
-
-def test_the_outer_circle_is_the_straight_average_of_the_last_five_raw_tempos_and_the_third_is_the_raw_tempo():
-    rng = np.random.default_rng(21)
-    windows = silent(600)  # 60 notes 7 to 12 windows (0.42 to 0.72 s) apart: the voted tempo changes from one start to the next
-    row = 0
-    for index, gap in enumerate(rng.integers(7, 13, 60)):
-        windows[row : row + 3, 20 + index % 40] = 1.0
-        row += int(gap)
-        if row + 3 > 600:
-            break
-    data = rhythm(no_peaks(30), 10, 360, windows)
-    starts = starts_of(windows)
-    raw = tv.leading_tempos(starts, rc.START_RESOLUTION, 20)[:, 0].tolist()
-    average = [sum(raw[max(0, i - 4) : i + 1]) / len(raw[max(0, i - 4) : i + 1]) for i in range(len(raw))]  # by hand: the mean of the latest 5 (fewer at the beginning)
-    assert len(raw) > 20 and len(set(raw)) > 3 and average != raw  # the example does change tempo, and the average is not the raw tempo
-    moments = (np.arange(360) + 0.5) / 10
-    # the rows of the two layers after each start: the level and its change per second, by hand
-    rows = [[average[i], (average[i] - average[i - 1]) / (starts[i] - starts[i - 1]) if i else 0.0, raw[i], (raw[i] - raw[i - 1]) / (starts[i] - starts[i - 1]) if i else 0.0] for i in range(len(raw))]
-    assert np.allclose(data.angles[:, :4], rc.circle_angles(starts, rows, moments, VOTE_DEFAULTS), rtol=1e-12, atol=1e-9)
-
-
-def test_the_tempo_circles_turn_between_76_and_144_beats_per_minute_or_at_the_starting_tempo():
+def test_the_tempo_circle_turns_between_60_and_180_beats_per_minute_or_at_the_starting_tempo():
     rng = np.random.default_rng(8)
     values = (rng.random((300, 88)) ** 6) * (rng.random((300, 88)) < 0.15)
     data = rhythm(no_peaks(30), 10, 300, values)
-    for column in (0, 2):
-        speed = np.diff(data.angles[:, column]) * 10 * 60  # revolutions per minute over a frame
-        assert speed.min() >= 75.999 and speed.max() <= 144.001
+    speed = np.diff(data.angles[:, TEMPO]) * 10 * 60  # revolutions per minute over a frame
+    assert speed.min() >= 59.999 and speed.max() <= 180.001
 
 
 def test_with_no_peaks_and_no_starts_every_circle_turns_at_the_defaults_and_the_rate_circles_stand_still():
     data = rhythm(no_peaks(), 10, 20, silent(20))
-    for column, step in ((AVERAGE, 0.2), (RAW, 0.2), (PEAK, 0.1)):  # the default rates 120, 120 and 60: turns a frame at 10 frames a second
+    for column, step in ((TEMPO, 0.2), (BAR, 0.05), (PEAK, 0.1)):  # the default rates 120, 30 and 60: turns a frame at 10 frames a second
         assert np.diff(data.angles[:, column]) == pytest.approx([step] * 19)
     assert (data.angles[:, RATES] == 0.0).all()
 
@@ -396,58 +412,14 @@ def test_no_frames_give_no_rows_and_a_bad_frame_rate_or_count_is_refused():
             rhythm(peaks, 10, bad, silent(5))
 
 
-def test_note_strengths_of_the_wrong_size_or_a_vote_limit_that_is_not_allowed_are_refused():
+def test_note_strengths_of_the_wrong_size_are_refused_and_the_vote_limit_is_no_longer_a_parameter():
     peaks = hand_made_peaks([0.5, 1.0], [60.0, 120.0])
     for bad in (np.zeros(5), np.zeros((5, 80)), np.full((5, 88), -1.0)):
         with pytest.raises(ValueError):
             rhythm(peaks, 10, 5, bad)
-    for limit in (0, 101, 2.5, True, "20", None):
-        with pytest.raises(ValueError):
-            rhythm(peaks, 10, 5, silent(5), limit)
-
-
-def test_channels_that_do_not_match_are_refused_and_the_extra_notes_setting_is_not_a_parameter():
-    peaks = hand_made_peaks([0.5, 1.0], [60.0, 120.0])
     windows = three_notes(40)
-    with pytest.raises(ValueError):
-        rc.rhythm_angles(peaks, 10, 5, windows, np.zeros(2000, dtype=np.int16), np.zeros(1999, dtype=np.int16), 20)
     with pytest.raises(TypeError):
-        rc.rhythm_angles(peaks, 10, 5, windows, *quiet(windows), 2, 20)  # the earlier signature, with the Extra notes before the limit
-
-
-def test_the_starts_are_placed_on_the_waveform_not_left_at_the_middle_of_their_window():
-    # real audio: a loud 440 Hz burst begins at 0.70 s and an 880 Hz one at 1.30 s; the starts that the windows give are the middle of their window (0.69 s and 1.29 s), the ones placed on the waveform are on the bursts
-    # (the windows name the notes of the bursts, A4 and A5, columns 36 and 48: since the sixth round a start is placed on the band of the notes that rose)
-    windows = silent(40)
-    windows[11:20, 36] = 1.0
-    windows[21:30, 48] = 1.0
-    x = np.zeros(int(44100 * 2.5))
-    for at, frequency in ((0.70, 440.0), (1.30, 880.0)):
-        i = int(at * 44100)
-        t = np.arange(8000) / 44100
-        x[i : i + 8000] += 8000 * np.sin(2 * np.pi * frequency * t) * np.exp(-t * 9)
-    channel = x.astype(np.int16)
-    placed = no.onset_starts(windows, channel, channel, 44100)
-    middle = starts_of(windows)
-    assert placed.shape == middle.shape == (2,) and not np.allclose(placed, middle, atol=0.002)  # moved onto the burst
-    data = rc.rhythm_angles(no_peaks(), 100, 250, windows, channel, channel, 20)
-    raw = tv.leading_tempos(placed, rc.START_RESOLUTION, 20)[:, 0]
-    rows = tv.vote_series(placed, np.column_stack([tv.average_tempos(raw), raw]))
-    assert np.allclose(data.angles[:, :4], rc.circle_angles(placed, rows, (np.arange(250) + 0.5) / 100, VOTE_DEFAULTS), rtol=1e-12, atol=1e-12)
-
-
-def test_a_different_vote_limit_changes_the_angles_of_a_file_whose_spacing_changes():
-    # 30 notes 11 windows (0.66 s) apart, then 29 notes 6 windows (0.36 s) apart (found by trying spacings: the two limits then rank the tempos differently)
-    windows = silent(30 * 11 + 29 * 6 + 10)
-    row = 0
-    for index in range(59):
-        windows[row : row + 3, 20 + index % 40] = 1.0
-        row += 11 if index < 29 else 6
-    frames = int(windows.shape[0] * 0.06 * 100)  # 100 frames a second over the same time
-    low = rhythm(no_peaks(40), 100, frames, windows, 2).angles
-    high = rhythm(no_peaks(40), 100, frames, windows, 100).angles
-    assert not np.array_equal(low[:, :4], high[:, :4])
-    assert np.array_equal(low[:, 4:], high[:, 4:])  # the peak rings do not depend on the votes
+        rc.rhythm_angles(peaks, 10, 5, windows, *quiet(windows), 20)  # the signature of feature 047, with the Vote limit
 
 
 def test_the_angles_do_not_depend_on_the_frame_rate():

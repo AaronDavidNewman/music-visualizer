@@ -13,8 +13,9 @@ of 12 bars for the suspected key area: the key signatures voted by the notes tha
 ``chromatic-decay`` is ``decay-exp`` for the 12
 chromatic tones only: 12 circles on a ring in circle-of-fifths order, charged by the loudest octave of each letter,
 whose points decay to the letters 5 and 7 above (``chromatic_decay.py``). ``rhythm-circles`` is six concentric notched
-rings that turn with the average of the last 5 best-voted tempos and the best-voted tempo itself, found from the starts of the sustained loudest
-notes (``tempo_votes.py``), the tempo of the latest local peak and the rates of change of the three (``rhythm_circles.py``). ``chromatic-wireframe`` draws the points of ``chromatic-decay`` as a ridge plot in
+rings that turn with the tempo of the rhythm reading, a bar circle at the top at every downbeat, the tempo of the latest local peak and the
+rates of change of the three (``rhythm_circles.py``; the reading matches the starts of the voices against rhythmic grids:
+``voice_starts.py``, ``rhythm_templates.py``, feature 055). ``chromatic-wireframe`` draws the points of ``chromatic-decay`` as a ridge plot in
 three dimensions: one line for each frame across the 12 letters, the newest in front, each in the color of its place in
 the beat (``chromatic_wireframe.py``). ``polychord`` draws the loudest notes of each frame as a chain of tapering links
 that starts at the center and bends by the circle of fifths, repeated as copies turned 30 degrees (as many as the beat
@@ -26,10 +27,12 @@ fifths with a wavelength set by its pitch: a note start sends out a ring, the he
 interfere and fade, and the water is colored by the colormap and lit from the upper left; the first type drawn on the graphics card
 (``ripples.py``, ``ripple_gpu.py``). ``membrane`` (feature 053) is the same sources and steady waves on a struck drumhead: a note
 start sends out a widening train of crests (long crests ahead, fine ones behind), and every wave reflects upside down off the edges
-of the picture, which is the whole drumhead (``membrane.py``, ``membrane_gpu.py``). (Tiles,
+of the picture, which is the whole drumhead (``membrane.py``, ``membrane_gpu.py``). ``music-character`` (feature 054) is three
+bars for how tonal, percussive and rhythmic the music is at each moment, each colored by the colormap from its start (not at all) to
+its end (strongly) (``music_character.py``). (Tiles,
 blended tiles, circles, circles paint and concentric, the first five kinds of picture, were removed in feature 040.)
 
-No data processing: this module only holds the names of the twelve kinds of picture (``IMAGE_TYPES``), the default and
+No data processing: this module only holds the names of the thirteen kinds of picture (``IMAGE_TYPES``), the default and
 the check of a name; the map of how each kind is made from an uploaded file is the pipeline overview below.
 
 Pipeline overview:
@@ -52,13 +55,11 @@ Pipeline overview:
                * BEAT: ``local_peaks.measure_local_peaks()`` then ``LocalPeaks.frame_positions()`` - ``BeatPositions``
                  ``(frames,)``: the place of each frame in the local energy peak, 0 to 1. Done before AVERAGE.
                * RHYTHM: ``local_peaks.measure_local_peaks()`` then ``rhythm_circles.rhythm_angles()`` (which asks
-                 ``note_onsets.onset_starts()`` for the starts of the notes (the rise of the note strengths of the 60 ms ANALYZE windows
-                 without the notes of the trills that ``trills.find_trills()`` finds, placed on the waveform of the two channels filtered
-                 to the band of the notes that began),
-                 then ``leading_tempos()`` (the votes of both meters with the last 2 starts, the meter and its leading tempo),
-                 ``average_tempos()`` and ``vote_series()`` for the average and the raw best-voted tempo) -
-                 ``CircleAngles`` ``(frames, 6)``: the angle of each ring in each frame. Needs only the ANALYZE windows
-                 (the voted tempos do not depend on the frame rate).
+                 ``rhythm_templates.rhythm_reading()`` for the rhythm: the starts of the low, middle and high voices of the 60 ms ANALYZE
+                 windows and the two channels (``voice_starts``), matched against the grids of every tempo, beat division and bar, the
+                 best path and its downbeats, feature 055; then ``tempo_series()`` and ``bar_series()``) -
+                 ``CircleAngles`` ``(frames, 6)``: the angle of each ring in each frame. Needs only the ANALYZE windows and the two
+                 channels (the reading does not depend on the frame rate).
                * ENERGY: ``recent_notes.recent_note_data()`` (the starts of the notes and the trills of
                  ``note_onsets.start_moments()``, the rise of each note ``note_onsets.note_rises()``, then
                  ``start_amounts()``, ``note_values()``, ``window_energy()``, ``section_bounds()``,
@@ -72,6 +73,10 @@ Pipeline overview:
                * STARTS (feature 052): ``ripples.ripple_starts()`` (the starts of ``note_onsets.start_moments()``, the rise of each note
                  ``note_onsets.note_rises()``, then ``recent_notes.start_amounts()``) - a ``RippleStarts``: ``StartTimes`` ``(starts,)``
                  and ``StartAmounts`` ``(starts, 84)``. Needs the ANALYZE windows and the two channels. Ripples and Membrane.
+               * CHARACTER (feature 054): ``music_character.music_character_data()`` (the held notes of the ANALYZE windows, the
+                 percussive bursts of a short-time spectrum of the two channels, and the fit of ``rhythm_templates.rhythm_reading()``,
+                 feature 055) - a ``MusicCharacterData``: ``CharacterLevels`` ``(frames, 3)``. Needs the ANALYZE windows, the two
+                 channels and the Response time. Music Character.
     AVERAGE  - ``frame_rendering.average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the windows each
                frame owns (the windows that start in its period; the latest earlier window when none does). This is
                the only smoothing of the note data: the frame rate decides how many windows each frame averages, and
@@ -81,7 +86,7 @@ Pipeline overview:
     DRAW     - the type's own stages (below) - ``Pictures`` ``(height, width, 3)`` for each frame, 400 rows by 600
                columns.
                Every type but the contour draws on a background: the colormap's middle color (decay, decay-exp,
-               chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, spirograph) or dark grey
+               chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, spirograph, music-character) or dark grey
                (energy-graphs); the Background setting (feature 050, ``background.background_color()``) replaces it with
                the picked color. The contour has no background (its colors fill the whole picture) and ignores it.
                Polychord and spirograph (feature 051, `glow_trails.write_glow_frames()`) can lay each picture over the
@@ -148,17 +153,20 @@ Pipeline overview:
         2. ``chromatic_decay.write_chromatic_frames()`` - the target of the beat (``ring_levels()``,
            ``ring_colors_of()``), then ``chromatic_decay._frame()`` for each frame: the 12 circles on a ring in
            circle-of-fifths order: ``Pictures``.
-    rhythm-circles - MEASURE: RHYTHM (no beat; the local peaks for the two inner rings, the rise of the notes for the voting). Settings that
-      apply: Vote limit (1 to 100, default 40 since the fifth round), Minimum distance (the peaks), the colormap; Extra notes (k) plays no part (feature 047, fourth round).
+    rhythm-circles - MEASURE: RHYTHM (no beat; the local peaks for the two inner rings, the rhythm reading for the four outer ones). Settings
+      that apply: Minimum distance (the peaks), the colormap, the background; Extra notes (k) plays no part, and a Vote limit that is still sent
+      is ignored (feature 055 removed it).
       DRAW:
-        1. ``note_onsets.onset_starts()`` - ``StartTimes`` ``(starts,)`` (the trills: ``trills.find_trills()`` - ``TrillSpans`` ``(spans, 3)``
-           from ``SemitoneLevels`` ``(levels, 57)`` and ``TrillScores`` ``(windows,)``; the starts of the notes: ``OnsetRises`` ``(windows,)``
-           without the notes of the trills, the peaks of the rise, each placed on the waveform filtered to the band of its notes:
-           ``BandNotes`` ``(picked, 84)``, ``BandSamples`` ``(samples,)`` from ``RawSamples`` ``(samples,)``), then
-           ``tempo_votes.leading_tempos()`` - ``MeterTempos`` ``(starts, 2)`` (``vote_tempos()`` for each meter with the last 2 starts:
-           ``MeterVotes`` ``(starts, 2, 18)``, then ``meter_tempos()``), ``tempo_votes.average_tempos()`` -
-           ``AveragedTempos`` ``(starts,)`` and ``tempo_votes.vote_series()`` - ``CircleSeries`` ``(starts, 4)``; ``rhythm_circles.peak_series()`` - ``CircleSeries`` ``(peaks, 2)``; both turned
-           into angles by ``rhythm_circles.circle_angles()`` and joined: ``CircleAngles`` ``(frames, 6)``.
+        1. ``rhythm_templates.rhythm_reading()`` - a ``RhythmReading``: the trills (``trills.find_trills()`` - ``TrillSpans``
+           ``(spans, 3)``) and the rises (``note_onsets.note_rises()`` - ``NoteRises`` ``(windows, 84)``); the starts of the voices
+           (``voice_starts.starts_from_rises()``: per register ``StartTimes``, ``StartAccents``, ``StartRepeats``, ``StartNotes``
+           ``(starts,)``, with the flux starts of ``BandFlux`` ``(flux_frames, 4)``); the bar repetition (``repetition()`` -
+           ``RepeatContrast`` ``(moments, lags + 1)``); the scores (``template_scores()`` - ``TemplateScores`` ``(moments, 1272)``,
+           ``TemplatePhases`` ``(moments, 1272, 2)``); the path (``best_path()`` - ``Indices`` ``(moments,)``); the downbeats
+           (``place_downbeats()`` - ``DownbeatTimes`` ``(downbeats,)``). Then ``rhythm_circles.tempo_series()`` - ``CircleSeries``
+           ``(events, 2)``, ``rhythm_circles.bar_series()`` - ``CircleSeries`` ``(events, 2)`` and ``rhythm_circles.peak_series()`` -
+           ``CircleSeries`` ``(peaks, 2)``; each pair turned into angles by ``rhythm_circles.circle_angles()`` and joined:
+           ``CircleAngles`` ``(frames, 6)`` (tempo, its rate, bar, its rate, peak, its rate).
         2. ``rhythm_circles.write_rhythm_frames()`` - ``rhythm_circles.ring_colors_rows()`` and
            ``rhythm_circles._geometry()`` once, then ``rhythm_circles._frame()`` for each frame: six rings with a
            notch turned by ``CircleAngles``: ``Pictures``.
@@ -231,6 +239,22 @@ Pipeline overview:
            ``SourceNotes`` ``(sources,)``), then on the graphics card ``membrane_gpu.MembraneRenderer.render()``, or with numpy
            ``membrane.wave_field()`` (the waves of each source's nine images: ``WaveField``, ``WaveSlopes``) and ``ripples.shade()``:
            ``Pictures``.
+    music-character - MEASURE: CHARACTER (no beat). Settings that apply: Response time (1 to 15 s, default 4), the colormap, the
+    background. Draws from its measurement, not from the AVERAGE values.
+      DRAW (the measurement first, ``music_character.music_character_data()``):
+        1. ``music_character.held_energy()`` - ``HeldEnergy`` ``(windows, 2)``: the energy of the held notes (a semitone peak for at
+           least 300 ms that began with a rise) and of all 84 notes of each window.
+        2. ``music_character.power_spectra()`` - ``PowerSpectra`` ``(bins, hops)`` and ``HopTimes`` ``(hops,)``; then
+           ``music_character.percussive_mask()`` - ``PercussiveMask`` ``(bins, hops)``; then ``music_character.burst_energy()`` -
+           ``BurstEnergy`` ``(windows, 2)``: the percussive level above 1.5 times its 1.5 s floor, and all the energy.
+        3. ``rhythm_templates.rhythm_reading()`` - a ``RhythmReading`` (as for rhythm-circles; ``ReadingFits`` ``(moments,)``); then
+           ``rhythm_templates.rhythmic_fit()`` - ``BeatFit`` ``(windows,)``: the median fit over twice the Response time either side.
+        4. ``music_character.character_shares()`` - ``CharacterShares`` ``(windows, 3)``: summed over the Response time with
+           linearly falling weights; ``music_character.character_levels()`` - ``CharacterLevels`` ``(windows, 3)`` on the fixed
+           scales; ``music_character.frame_levels()`` - ``CharacterLevels`` ``(frames, 3)`` at the middle of each frame.
+        5. ``music_character.write_music_character_frames()`` - the background and the labels once, then
+           ``music_character.draw_bars()`` for each frame: three bars in the colormap's colors of Tonal, Percussive and Rhythmic:
+           ``Pictures``.
 
     The types that take the n loudest notes (decay, decay-exp, polar-chords, chromatic-decay, chromatic-wireframe,
     polychord, spirograph, ripples and membrane (the notes with a steady wave)) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
@@ -255,6 +279,7 @@ IMAGE_TYPES = (
     "spirograph",
     "ripples",
     "membrane",
+    "music-character",
 )
 DEFAULT_IMAGE_TYPE = "contour"
 

@@ -2,64 +2,59 @@
 rotate.
 
 Each circle is a ring of one color with a **notch** (an arc of 1/8 of the circle) in a contrasting color, and it
-rotates; the notch shows the rotation. The speeds come from two measurements of the sound. The **voted tempos**
-(``tempo_votes``, feature 047) are found from the notes: every time a note begins (``note_onsets``: found from the rise of the note
-strengths and placed on the rise of the waveform; feature 047, fourth round; the notes of a trill and above it make no starts, fifth
-round), the time since each of the 2 starts before it is a note length, and the tempos (the 18 metronome markings from 76 to 144 beats
-per minute) at which that length could be a half, quarter, eighth or sixteenth note, dotted or a triplet, are voted for, and again
-with the note values of a beat divided in 3; the meter whose best tempo has more votes gives the **first** (raw) tempo (a tie keeps
-the tempo before), and the **average** of the last 5 first tempos steadies it. The **local peaks** (``local_peaks``: the
-periodic maxima of its energy, the beats) give the tempo of the latest peak, unchanged. There are three **layers**, each a
-**level** and, inside it, the **rate of change** of that level (the circles of the tempo finder's current tempo, which
-were here from feature 040 until feature 047, are gone). From the outer circle to the innermost:
+rotates; the notch shows the rotation. The speeds come from two measurements of the sound. The **rhythm reading**
+(``rhythm_templates``, feature 055) matches the starts of the notes of the voices (``voice_starts``: the low, middle and high
+register) against rhythmic grids of every tempo from 60 to 180 beats per minute, beat division and bar, and keeps an established
+reading until the music contradicts it; it gives the **tempo** at moments every half second and the **downbeats** (feature 047's
+voting on the times between starts did this until feature 055). The **local peaks** (``local_peaks``: the periodic maxima of its
+energy, the beats) give the tempo of the latest peak, unchanged. There are three **layers**, each a **level** and, inside it, the
+**rate of change** of that level. From the outer circle to the innermost:
 
-1. **the average tempo**: the straight average of the first tempo (the one with the most votes) after the latest start and
-   after the 4 starts before it, 5 in all (fewer at the beginning), in beats per minute (120 before the second start and
-   with no vote): the circle makes as many revolutions per minute as the tempo has beats per minute, one for each beat,
-   **clockwise** being positive;
-2. **the rate of change of the average tempo**, from one start to the next, divided by the seconds between them (beats
-   per minute per second, taken as revolutions per minute); positive (clockwise) when it speeds up, negative
-   (counterclockwise) when it slows down;
-3. **the raw tempo**: the first tempo as the votes have it, not averaged: the tempo with the most votes after the latest
-   start, in beats per minute (120 where it has no votes);
-4. **the rate of change of the raw tempo**, in the same way;
+1. **the tempo**: the tempo of the reading, in beats per minute (120 before the first moment with notes near it): the circle
+   makes as many revolutions per minute as the tempo has beats per minute, one for each beat, **clockwise** being positive;
+2. **the rate of change of the tempo**, from one moment to the next, divided by the half second between them (beats per minute
+   per second, taken as revolutions per minute); positive (clockwise) when it speeds up, negative (counterclockwise) when it slows
+   down;
+3. **the bar**: one turn per bar, with its notch **at the top at every downbeat** of the reading (the user's answer B): between
+   two downbeats it turns evenly, ``60 / (the seconds between them)`` revolutions per minute; before the first downbeat it turns
+   so that it reaches the top exactly at it (about 30 revolutions per minute, a bar of 4 at 120, a whole number of turns; it waits at the
+   top when the first downbeat is within a second); after the last it keeps its speed;
+   with no downbeats, 30;
+4. **the rate of change of the bar circle's speed**, at each downbeat, divided by the seconds since the one before;
 5. **the local peak**: the rate of the latest peak, in beats per minute (60 for the first peak and before it): the
    circle makes as many revolutions per minute as the peak has beats per minute;
 6. **the rate of change of the local peak**: the rate of a peak less the rate of the previous peak, divided by the
    seconds between them.
 
-Every speed is **constant between two events and changes at each event** (a note start for the first four circles, a
-peak for the last two); the **angle** of a circle is the running total of its speed over time from the start of the file
-(an integral, exact at the time of each event), so a notch never jumps when a speed changes. Before the first event the
-speeds are those of the starting tempo of 120 (the voted tempos) and a peak rate of 60, and no change: ``DEFAULT_SPEEDS``.
+Every speed is **constant between two events and changes at each event** (a moment for the first two circles, a downbeat for the
+next two, a peak for the last two); the **angle** of a circle is the running total of its speed over time from the start of the
+file (an integral, exact at the time of each event), so a notch never jumps when a speed changes. Before the first event the speeds
+are the defaults (``TEMPO_DEFAULTS``, ``BAR_DEFAULTS``, ``PEAK_DEFAULTS``).
 
-The numbers are pure functions of the starts and the peaks (``peak_series``, ``circle_speeds``, ``circle_angles``,
-``rhythm_angles``: small arrays, testable without audio); the picture (``write_rhythm_frames``) is drawn independently for
-every frame from the angles.
+The numbers are pure functions of the reading and the peaks (``tempo_series``, ``bar_series``, ``peak_series``, ``circle_speeds``,
+``circle_angles``, ``rhythm_angles``: small arrays, testable without audio); the picture (``write_rhythm_frames``) is drawn
+independently for every frame from the angles.
 
 This module knows nothing about the job or the page: the peaks, the note strengths and the two channels of the audio (for the
-starts), the Vote limit setting, the frame rate and the picture size are passed in.
+reading), the frame rate and the picture size are passed in.
 
 Order of operations:
     1. Take the times and the rates of the peaks - ``rhythm_angles()`` - ``PeakTimes`` ``(peaks,)`` (each peak's sample
        over the file's sample rate) and ``PeakRates`` ``(peaks,)`` (each peak's rate in beats per minute).
     2. Make the peak circles' series - ``peak_series()`` - ``CircleSeries`` ``(peaks, 2)``: the peak's rate and its rate
        of change (the difference from the previous peak over the seconds between them), in revolutions per minute.
-    3. Find the starts of the notes - ``note_onsets.onset_starts()`` on the 60 ms analysis windows, not on the frames, so the
-       starts do not depend on the frame rate, and on the ``RawSamples`` ``(samples,)`` of the two channels, which place each start
-       on the waveform - ``StartTimes`` ``(starts,)``.
-    4. Vote and make the vote circles' series - ``tempo_votes.leading_tempos()`` (``MeterTempos`` ``(starts, 2)``: the votes of
-       both meters with the last 2 starts, ``MeterVotes`` ``(starts, 2, 18)``, and the meter and its leading tempo; only column 0,
-       the raw tempo, is used),
-       ``tempo_votes.average_tempos()`` (``AveragedTempos`` ``(starts,)``: the straight average of the last 5 raw tempos) and
-       ``tempo_votes.vote_series()`` (``CircleSeries`` ``(starts, 4)``): the average tempo, its rate of change, the raw tempo,
-       its rate of change.
+    3. Read the rhythm - ``rhythm_templates.rhythm_reading()`` on the 60 ms analysis windows, not on the frames, so the reading does
+       not depend on the frame rate, and on the ``RawSamples`` ``(samples,)`` of the two channels - a ``RhythmReading``
+       (``ReadingTempos`` ``(moments,)``, ``DownbeatTimes`` ``(downbeats,)`` and the rest).
+    4. Make the tempo circles' series - ``tempo_series()`` - ``PeakTimes`` ``(events,)`` (the moments from the first one with notes near
+       it) and ``CircleSeries`` ``(events, 2)``: the tempo and its rate of change; and the bar circles' series - ``bar_series()`` -
+       ``PeakTimes`` ``(events,)`` (time 0 and the downbeats) and ``CircleSeries`` ``(events, 2)``: the bar circle's speed and its rate
+       of change.
     5. Choose the moments - ``rhythm_angles()`` - ``Moments`` ``(frames,)``: the middle of each frame,
        ``(f + 0.5) / frame_rate`` seconds.
-    6. Turn the speeds into angles - ``circle_angles()`` (with ``circle_speeds()``'s step function) once for each group of
-       circles (the four vote circles at the starts, the two peak circles at the peaks), joined side by side -
-       ``CircleAngles`` ``(frames, 6)``: the running total of ``speed / 60`` from the start of the file, in turns, so a
-       notch never jumps when a speed changes; returned in a ``RhythmData``.
+    6. Turn the speeds into angles - ``circle_angles()`` (with ``circle_speeds()``'s step function) once for each pair of
+       circles (tempo, bar, peak), joined side by side - ``CircleAngles`` ``(frames, 6)``: the running total of ``speed / 60`` from
+       the start of the file, in turns, so a notch never jumps when a speed changes; returned in a ``RhythmData``.
     7. (Drawing, ``write_rhythm_frames()``) check the data - ``_check_data()`` - and make the colors of the rings and of
        their notches - ``ring_colors_rows()`` - ``Indices`` ``(6,)`` into the colormap: the ring ``k`` at position
        ``(k - 1) / 5``, its notch at the opposite position.
@@ -96,6 +91,7 @@ from .array_types import (
     PixelWeights,
     RawSamples,
     CenterDistances,
+    DownbeatTimes,
     Rgb,
 )
 from .background import BackgroundColor, background_or
@@ -103,17 +99,16 @@ from .colormaps import COLORMAP_STEPS, MIDDLE_COLOR_ROW, check_colormap, lookup_
 from .frame_saving import SAVE_WORKERS
 from .local_peaks import DEFAULT_RATE, LocalPeaks
 from .tempo_finder import START_TEMPO
-from .note_onsets import onset_starts
-from .tempo_votes import average_tempos, check_vote_limit, leading_tempos, vote_series
+from .rhythm_templates import STEP, RhythmReading, rhythm_reading
 
-LAYERS = 3  # the average tempo, the raw (first voted) tempo and the local peak's own tempo: each a level and the rate of change of that level
+LAYERS = 3  # the tempo, the bar and the local peak's own tempo: each a level and the rate of change of that level
 CIRCLES = 2 * LAYERS  # outer to inner: the level and the rate of change of each layer
-# revolutions per minute before the first start: the average and the raw tempo are the starting tempo of 120, with no change
-VOTE_DEFAULTS = (START_TEMPO, 0.0, START_TEMPO, 0.0)
+START_BEATS = 4  # the bar of the starting tempo, for the bar circle before the first downbeat (and with none)
+TEMPO_DEFAULTS = (START_TEMPO, 0.0)  # revolutions per minute before the first moment with notes: the starting tempo of 120, no change
+BAR_DEFAULTS = (START_TEMPO / START_BEATS, 0.0)  # and of the bar circle with no downbeats: 30 bars a minute, no change
 PEAK_DEFAULTS = (DEFAULT_RATE, 0.0)  # and before the first peak: the rate of 60, with no change
-DEFAULT_SPEEDS = VOTE_DEFAULTS + PEAK_DEFAULTS
+DEFAULT_SPEEDS = TEMPO_DEFAULTS + BAR_DEFAULTS + PEAK_DEFAULTS
 NOTCH = 1 / 8  # the arc of a notch, as a share of the circle
-START_RESOLUTION = 0.04  # seconds: how well a start is known (the starts are placed on the waveform), so a length fits within 20 ms
 # what ``_geometry`` returns: pixel numbers, ring, coverage, distance, angle
 _Geometry = tuple[PixelNumbers, Indices, PixelWeights, CenterDistances, PixelAngles]
 MARGIN = 10  # pixels between the outer circle and the nearer edge of the picture
@@ -217,7 +212,8 @@ def _moments(moments: float | ArrayLike) -> Moments:
 
 def circle_speeds(times: ArrayLike, series: ArrayLike, moments: float | ArrayLike, defaults: tuple[float, ...] = DEFAULT_SPEEDS) -> CircleSpeeds:
     """The speed of the circles of a group at each moment, in revolutions per minute: a float64 array ``(moments, circles)``,
-    as many circles as ``defaults`` has numbers (6 for ``DEFAULT_SPEEDS``, 4 for ``VOTE_DEFAULTS``, 2 for ``PEAK_DEFAULTS``).
+    as many circles as ``defaults`` has numbers (6 for ``DEFAULT_SPEEDS``, 2 for ``TEMPO_DEFAULTS``, ``BAR_DEFAULTS`` and
+    ``PEAK_DEFAULTS``).
 
     A step function: the row of ``series`` of the latest event (a note start or a peak) at or before the moment, ``defaults``
     before the first event and with no events.
@@ -270,8 +266,8 @@ class RhythmData:
 
     Attributes:
         ``angles``: ``CircleAngles`` ``(frames, 6)`` - the angle of the notch of each ring at the middle of each frame,
-            in turns, clockwise positive, not wrapped; the columns are the rings from the outer one (the average tempo)
-            to the innermost (the rate of change of the local peak).
+            in turns, clockwise positive, not wrapped; the columns are the rings from the outer one (the tempo) to the
+            innermost (the rate of change of the local peak).
     """
 
     angles: CircleAngles
@@ -295,27 +291,78 @@ def _check_data(data: RhythmData) -> CircleAngles:
     return angles.astype(np.float64)
 
 
-def rhythm_angles(
-    peaks: LocalPeaks, frame_rate: float, frames: int, windows: NoteStrengths, left: RawSamples, right: RawSamples, vote_limit: int
-) -> RhythmData:
+def tempo_series(reading: RhythmReading) -> tuple[PeakTimes, CircleSeries]:
+    """The events and the speeds of the tempo pair: every moment of the reading from the first one with notes near it, with the
+    reading's tempo (column 0) and its change from the moment before over the :data:`rhythm_templates.STEP` between them (column 1;
+    0 at the first event). No moment with notes gives no events (the circles keep ``TEMPO_DEFAULTS``).
+
+    Returns:
+        ``PeakTimes`` ``(events,)`` - the seconds of the events, strictly increasing; and ``CircleSeries`` ``(events, 2)`` - the
+        tempo and its rate of change after each, in revolutions per minute.
+    """
+    active = np.flatnonzero(reading.active)
+    if not active.size:
+        return np.zeros(0), np.zeros((0, len(TEMPO_DEFAULTS)))
+    first = int(active[0])
+    times = np.asarray(reading.moments[first:], dtype=np.float64)
+    series = np.zeros((times.shape[0], len(TEMPO_DEFAULTS)))
+    series[:, 0] = reading.tempos[first:]
+    series[1:, 1] = np.diff(series[:, 0]) / STEP
+    return times, series
+
+
+def bar_series(downbeats: ArrayLike) -> tuple[PeakTimes, CircleSeries]:
+    """The events and the speeds of the bar pair: the bar circle makes exactly one turn from each downbeat to the next, so its notch
+    is at the top at every one.
+
+    The events are time 0 (when the first downbeat is later) and every downbeat. From 0 the speed is ``60 n / t0`` with
+    ``n = round(t0 x 30 / 60)`` turns (about the bar speed of the starting tempo, reaching the top at the first downbeat; 0 when the first
+    downbeat is within a second, so the circle waits at the top instead of whipping round);
+    after downbeat ``j`` it is ``60 / (t[j+1] - t[j])``; after the last it keeps the speed before it (``BAR_DEFAULTS`` with a single
+    downbeat at 0). Column 1 is the change of the speed at each event over the seconds since the event before (0 at the first).
+
+    Arrays:
+        ``downbeats``: ``ArrayLike`` ``(downbeats,)`` - the seconds of the downbeats, strictly increasing (``DownbeatTimes``).
+
+    Returns:
+        ``PeakTimes`` ``(events,)`` - the seconds of the events; and ``CircleSeries`` ``(events, 2)`` - the bar circle's speed and its
+        rate of change after each, in revolutions per minute.
+    """
+    beats: DownbeatTimes = _times(downbeats)
+    if not beats.size:
+        return np.zeros(0), np.zeros((0, len(BAR_DEFAULTS)))
+    times = beats if beats[0] <= 0 else np.concatenate([[0.0], beats])
+    speeds = np.zeros(times.shape[0])
+    if beats[0] > 0:
+        turns = int(round(beats[0] * BAR_DEFAULTS[0] / 60.0))  # 0 when the first downbeat is within a second: the circle waits at the top
+        speeds[0] = 60.0 * turns / beats[0]
+    offset = times.shape[0] - beats.shape[0]
+    gaps = np.diff(beats)
+    speeds[offset : offset + gaps.shape[0]] = 60.0 / gaps
+    speeds[-1] = speeds[-2] if times.shape[0] > 1 else BAR_DEFAULTS[0]
+    series = np.zeros((times.shape[0], len(BAR_DEFAULTS)))
+    series[:, 0] = speeds
+    series[1:, 1] = np.diff(speeds) / np.diff(times)
+    return times, series
+
+
+def rhythm_angles(peaks: LocalPeaks, frame_rate: float, frames: int, windows: NoteStrengths, left: RawSamples, right: RawSamples) -> RhythmData:
     """The angles of the six circles at the middle of each of ``frames`` frames of ``frame_rate`` frames a second, from the
     local peaks and the note strengths of a file.
 
     The time of a peak is its sample over the file's sample rate and its tempo its rate in beats per minute (see
     :func:`peak_series`); the middle of frame ``f`` is at ``(f + 0.5) / frame_rate`` seconds, as for the position in the
-    local peak of the other pictures. The starts of the notes are voted on (``vote_limit`` the Vote limit); they are found
-    from the rise of the note strengths in the 60 ms analysis windows (``windows``, one row every ``BUFFER_INTERVAL_MS``), not in the frames,
-    and placed on the waveform of the two channels (``left`` and ``right``, at the file's sample rate, ``peaks.file_rate``), and are
-    known to :data:`START_RESOLUTION`, 40 ms (``note_onsets``; the notes of a trill and above it make none); the votes are those of
-    ``tempo_votes.leading_tempos`` (the last 2 starts, a beat divided in 2 or in 3, a tie keeps the tempo), so the voted tempos do not depend on the frame rate (it only decides at which
-    moments the finished tempos are sampled into angles); the average of the last 5 first tempos and its change turn the first two
-    circles, the raw first tempo and its change the next two, the peaks the last two. The Extra notes setting plays no part.
+    local peak of the other pictures. The rhythm is read (``rhythm_templates.rhythm_reading``) from the 60 ms analysis windows
+    (``windows``, one row every ``BUFFER_INTERVAL_MS``), not from the frames, and from the waveform of the two channels (``left`` and
+    ``right``, at the file's sample rate, ``peaks.file_rate``), so it does not depend on the frame rate (it only decides at which
+    moments the finished speeds are sampled into angles); its tempo and its change turn the first two circles
+    (:func:`tempo_series`), its downbeats the next two (:func:`bar_series`), the peaks the last two. The Extra notes setting plays no
+    part.
 
     Arrays:
         ``windows``: ``ArrayLike`` ``(windows, 88)`` - the strength of each note in each 60 ms analysis window
             (``NoteStrengths``, ``AnalysisResult.frames``); any number of rows, not tied to the frames.
-        ``left``, ``right``: ``RawSamples`` ``(samples,)`` - the two channels of the file as read, of the same length; the starts are
-            placed on their waveform.
+        ``left``, ``right``: ``RawSamples`` ``(samples,)`` - the two channels of the file as read, of the same length.
 
     Returns:
         ``RhythmData`` - its ``angles`` ``CircleAngles`` ``(frames, 6)``.
@@ -324,19 +371,19 @@ def rhythm_angles(
         raise ValueError("The frame rate must be a positive number.")
     if isinstance(frames, (bool, np.bool_)) or not isinstance(frames, numbers.Integral) or frames < 0:
         raise ValueError("The number of frames must be a whole number of at least 0.")
-    limit = check_vote_limit(vote_limit)
     array = np.asarray(windows)
     if array.ndim != 2:
         raise ValueError("The note strengths must have one row for each analysis window and a column for each of the 88 notes.")
     moments = (np.arange(int(frames)) + 0.5) / float(frame_rate)
     peak_times = [peak.sample / peaks.file_rate for peak in peaks.peaks]
     peak_rows = peak_series(peak_times, [peak.rate for peak in peaks.peaks])
-    starts = onset_starts(array, left, right, peaks.file_rate)  # the rows of ``windows`` are 60 ms apart
-    raw = leading_tempos(starts, START_RESOLUTION, limit)[:, 0]  # the first tempo after each start (the meter in column 1 is not drawn)
-    vote_rows = vote_series(starts, np.column_stack([average_tempos(raw), raw]))  # the average first, the raw tempo inside it
-    vote_angles = circle_angles(starts, vote_rows, moments, VOTE_DEFAULTS)
+    reading = rhythm_reading(array, left, right, peaks.file_rate)  # the rows of ``windows`` are 60 ms apart
+    tempo_times, tempo_rows = tempo_series(reading)
+    bar_times, bar_rows = bar_series(reading.downbeats)
+    tempo_angles = circle_angles(tempo_times, tempo_rows, moments, TEMPO_DEFAULTS)
+    bar_angles = circle_angles(bar_times, bar_rows, moments, BAR_DEFAULTS)
     peak_angles = circle_angles(peak_times, peak_rows, moments, PEAK_DEFAULTS)
-    return RhythmData(np.hstack([vote_angles, peak_angles]))
+    return RhythmData(np.hstack([tempo_angles, bar_angles, peak_angles]))
 
 
 def ring_colors_rows() -> tuple[Indices, Indices]:

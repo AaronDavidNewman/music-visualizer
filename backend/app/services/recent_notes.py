@@ -2,7 +2,7 @@
 
 The Energy graphs show only what happened lately. Each of the 84 notes keeps a **recent value**:
 
-* **The starts.** The note starts are those of Rhythm Circles (``note_onsets.start_moments``: the peaks of the rise of the 60 ms
+* **The starts.** The note starts are those Rhythm Circles used until feature 055 (``note_onsets.start_moments``: the peaks of the rise of the 60 ms
   analysis windows without the notes of trills, placed on the waveform). A note **takes part** in a start when its own rise in
   the start's window (``note_onsets.note_rises``) is above 0 and at least half (:data:`FOLLOW_SHARE`) of the largest rise of any
   note in that window: about 2 or 3 notes for a piano note (the note and its strongest partial), 5 to 7 for a band's chord.

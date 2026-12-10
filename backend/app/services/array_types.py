@@ -279,25 +279,27 @@ BeatPositions = npt.NDArray[np.float64]
 
 # --- Rhythm Circles ---------------------------------------------------------------------------------------------------
 
-# CircleSeries: the speeds of some rings of Rhythm Circles after each event.
-#   Shape: ``(events, circles)``: one row for each event (a note start for the four rings of the voted tempos, a local peak
-#          for the two rings of the local peak), one column for each ring in the group, outer to inner. The vote rings
-#          ``(starts, 4)``: the average tempo, its rate of change, the first (raw) tempo, its rate of change; the peak rings
-#          ``(peaks, 2)``: the local peak's own rate, its rate of change.
-#   Meaning: revolutions per minute (the levels are beats per minute; a rate of change is beats per minute per second,
-#            drawn as revolutions per minute); negative turns the ring counterclockwise.
-#   Made by: ``tempo_votes.vote_series`` (the vote rings), ``rhythm_circles.peak_series`` (the peak rings).
+# CircleSeries: the speeds of a pair of rings of Rhythm Circles after each event.
+#   Shape: ``(events, 2)``: one row for each event, the level's ring and its rate of change's ring. The tempo pair ``(events, 2)``:
+#          an event at every active moment of the rhythm reading (feature 055), the tempo and its rate of change; the bar pair
+#          ``(events, 2)``: an event at time 0 (when the first downbeat is later) and at every downbeat, the bar ring's speed and its
+#          rate of change; the peak pair ``(peaks, 2)``: the local peak's own rate, its rate of change.
+#   Meaning: revolutions per minute (a tempo is beats per minute, one turn a beat; the bar ring makes one turn per bar; a rate
+#            of change is per second, drawn as revolutions per minute); negative turns the ring counterclockwise.
+#   Made by: ``rhythm_circles.tempo_series`` (the tempo pair), ``rhythm_circles.bar_series`` (the bar pair),
+#            ``rhythm_circles.peak_series`` (the peak pair).
 CircleSeries = npt.NDArray[np.float64]
 
 # StartTimes: when a sustained loudest note starts.
 #   Shape: ``(starts,)``: one entry for each start, in time order.
 #   Meaning: seconds from the start of the file at which a note begins; strictly increasing; notes that begin together are one
-#            start. The first start only begins the run, each later one is a cycle of the voting. Found from the rise of the
+#            start (for a voice of ``voice_starts``, the starts of its register, feature 055). Found from the rise of the
 #            note strengths and placed on the rise of the waveform (``note_onsets``; until the fourth round of feature 047 they
 #            were the middle of each analysis window in which a sounding note entered the selection of the loudest notes).
 #            Since the fifth round the notes of a trill, and the notes above it, make no starts (``trills``).
 #   Made by: ``note_onsets.pick_onsets`` (the middle of a 60 ms window), ``note_onsets.refine_starts`` and
-#            ``note_onsets.onset_starts`` (placed on the waveform).
+#            ``note_onsets.onset_starts`` (placed on the waveform); ``voice_starts.voice_starts`` (each voice) and
+#            ``voice_starts.flux_peaks`` (the flux peaks of a band).
 StartTimes = npt.NDArray[np.float64]
 
 # OnsetRises: how much the notes rise in each 60 ms analysis window.
@@ -389,66 +391,12 @@ TrillNotes = npt.NDArray[np.int64]
 #   Made by: ``trills.trill_spans`` and ``trills.find_trills``.
 TrillSpans = npt.NDArray[np.int64]
 
-# FitMatrix: which tempos a note length can be a note of.
-#   Shape: ``(cycles, 18)`` (``(cycles, 18, 10)`` inside ``tempo_votes``, before the 10 note values are combined): one row for each
-#          cycle (each start after the first); the columns are the 18 tempos ``72 + 4n`` (76, 80 ... 144 beats per minute) in
-#          ascending order.
-#   Meaning: true where the time between two starts can be one of the note values (a half, quarter, eighth or sixteenth note,
-#            each dotted, or a triplet) at that tempo, within the tolerance.
-#   Made by: ``tempo_votes.fitting_tempos``.
-FitMatrix = npt.NDArray[np.bool_]
-
-# TempoPoints: the points that a note length gives to each tempo.
-#   Shape: ``(cycles, 18)``: one row for each cycle (each start after the first); the columns are the 18 tempos
-#          ``72 + 4n`` (76, 80 ... 144 beats per minute) in ascending order.
-#   Meaning: 0 where no note value fits the tempo for the time between two starts, else the points of the best note value that
-#            does: 2 for a half, quarter, eighth or sixteenth note, 1 for a dotted note or a triplet.
-#   Made by: ``tempo_votes.tempo_points``.
-TempoPoints = npt.NDArray[np.int64]
-
-# TempoVotes: the votes of the 18 tempos after each start.
-#   Shape: ``(starts, 18)``: one row for each start (row 0, the first start, is all 0); the columns are the 18 tempos
-#          ``72 + 4n`` in ascending order.
-#   Meaning: the votes of each tempo, a whole number from 0 to the vote limit: at every start after the first one vote is
-#            taken from every tempo (never below 0) and each tempo gets its ``TempoPoints`` for the time since the previous
-#            start, 2 or 1 (never above the limit).
-#   Made by: ``tempo_votes.vote_tempos``.
-TempoVotes = npt.NDArray[np.int64]
-
-# MeterVotes: the votes of the 18 tempos after each start, once for beats divided in 2 and once for beats divided in 3 (fifth round).
-#   Shape: ``(starts, 2, 18)``: one row for each start (row 0 all 0); the middle axis is the meter (2, then 3); the last the 18 tempos
-#          ``72 + 4n`` in ascending order.
-#   Meaning: the ``TempoVotes`` of each meter's note values, each start voting with its time since each of the last 2 starts.
-#   Made by: ``tempo_votes.leading_tempos`` (one ``vote_tempos`` for each meter).
-MeterVotes = npt.NDArray[np.int64]
-
-# RankedTempos: the two best-voted tempos after each start.
-#   Shape: ``(starts, 2)``: one row for each start; column 0 the tempo with the most votes, column 1 the next.
-#   Meaning: beats per minute, from 76 to 144, or 120 for a place whose tempo has no votes; a tie goes to the lower tempo.
-#   Made by: ``tempo_votes.ranked_tempos``.
-RankedTempos = npt.NDArray[np.float64]
-
-# MeterTempos: the leading tempo and the meter after each start (fifth round of feature 047).
-#   Shape: ``(starts, 2)``: one row for each start; column 0 the leading tempo, column 1 the meter.
-#   Meaning: the meter is 2 (beats divided in 2) or 3 (divided in 3): the one whose best tempo has more votes, the meter before when
-#            they are equal (2 at first); the tempo is that meter's tempo with the most votes, the tempo before when it is among the
-#            equal best, else the lowest of them; 120 until there is a vote. Beats per minute, from 76 to 144 or 120.
-#   Made by: ``tempo_votes.meter_tempos`` and ``tempo_votes.leading_tempos``.
-MeterTempos = npt.NDArray[np.float64]
-
-# AveragedTempos: the straight average of the last few first tempos after each start.
-#   Shape: ``(starts,)``: one entry for each start.
-#   Meaning: beats per minute: the mean of the first tempo (column 0 of ``RankedTempos``) after this start and after the 4 starts
-#            before it, fewer at the beginning of the file (the mean of all there are); not a metronome marking, so it can be any
-#            number from 76 to 144.
-#   Made by: ``tempo_votes.average_tempos``.
-AveragedTempos = npt.NDArray[np.float64]
-
 # CircleAngles: the angle of the rings of Rhythm Circles in each frame.
 #   Shape: ``(frames, 6)``: one row for each frame (or for each moment asked about, ``(moments, circles)``; ``(6,)`` for one
-#          frame); the columns are the rings from the outer one to the innermost: the average tempo, its rate of change, the
-#          first (raw) tempo, its rate of change, the local peak, its rate of change. A group of rings alone (the four vote rings or
-#          the two peak rings) has the width of its ``CircleSeries``.
+#          frame); the columns are the rings from the outer one to the innermost: the tempo of the rhythm reading, its rate of change, the
+#          bar ring (one turn per bar, at the top at every downbeat), its rate of change, the local peak, its rate of change
+#          (feature 055; until then the average and the raw voted tempo and their rates). A pair of rings alone has the width
+#          of its ``CircleSeries``, 2.
 #   Meaning: the angle of the notch of each ring at the middle of the frame, in turns (1.0 is a full turn), clockwise
 #            positive, not wrapped to one turn.
 #   Made by: ``rhythm_circles.rhythm_angles``, ``rhythm_circles.circle_angles``.
@@ -1098,3 +1046,175 @@ MeshFaces = npt.NDArray[np.intp]
 #            more): the amplitude of the letter's wave in the picture, and the height of its point in the 3D export.
 #   Made by: ``obj_export.amplitude_share``.
 LetterAmplitudes = npt.NDArray[np.float64]
+
+# --- Music Character (feature 054) -----------------------------------------------------------------------------------
+
+# HeldEnergy: the energy of the held notes and of all the notes of each analysis window.
+#   Shape: ``(windows, 2)``: one row for each 60 ms analysis window, in time order; column 0 the held notes, column 1 all 84
+#          notes.
+#   Meaning: the sum of the squared strengths (units of ``NoteStrengths`` squared), 0 or more. A held note is a semitone peak
+#            (stronger than both neighbours, at least a tenth of the window's strongest note) for at least 5 windows in a row
+#            (300 ms) whose run began with a rise.
+#   Made by: ``music_character.held_energy``.
+HeldEnergy = npt.NDArray[np.float64]
+
+# PowerSpectra: the short-time power spectra of the mean of the two channels.
+#   Shape: ``(bins, hops)``: one row for each frequency bin from 40 Hz to 16 kHz, one column for each hop (a spectrum of 46 ms
+#          every quarter of that, about 11.6 ms).
+#   Meaning: the power of each bin (the squared magnitude of the short-time Fourier transform of the samples at full scale 1),
+#            0 or more; float32.
+#   Made by: ``music_character.power_spectra``.
+PowerSpectra = npt.NDArray[np.float32]
+
+# PercussiveMask: the percussive share of each bin of the power spectra.
+#   Shape: ``(bins, hops)``: the shape of the ``PowerSpectra`` it is made from.
+#   Meaning: ``Pp^2 / (H^2 + Pp^2)`` with ``H`` the median of the power over 17 hops in time and ``Pp`` over 17 bins in frequency:
+#            0 (held in time: harmonic) to 1 (spread across frequency: percussive); float32.
+#   Made by: ``music_character.percussive_mask``.
+PercussiveMask = npt.NDArray[np.float32]
+
+# HopTimes: when each hop of the power spectra is.
+#   Shape: ``(hops,)``: one entry for each column of the ``PowerSpectra``.
+#   Meaning: the time in seconds of the middle of the hop's spectrum, from the start of the file; increasing.
+#   Made by: ``music_character.power_spectra``.
+HopTimes = npt.NDArray[np.float64]
+
+# BurstEnergy: the percussive burst energy and all the spectrum energy of each analysis window.
+#   Shape: ``(windows, 2)``: one row for each 60 ms analysis window, in time order; column 0 the bursts, column 1 all the power.
+#   Meaning: sums of power over the hops whose middle falls in the window (units of ``PowerSpectra``), 0 or more. A burst is the
+#            percussive level (the power times the ``PercussiveMask``, summed over the bins) above 1.5 times its minimum over
+#            1.5 s: what dies away.
+#   Made by: ``music_character.burst_energy``.
+BurstEnergy = npt.NDArray[np.float64]
+
+# BeatFit: how well the music around each moment fits its rhythm reading (feature 055).
+#   Shape: ``(windows,)``: one entry for each 60 ms analysis window (window ``k`` at ``(k + 1) x 60 ms``).
+#   Meaning: the median of the clean ``ReadingFits`` (``RhythmReading.clean_fits``, revision 1) over twice the Response time
+#            either side of the window (linearly interpolated between the moments): about 0.4 for free time or speech, 0.75 to 2 for
+#            music with a steady beat; any number (Music Character scales it from 0.52 to 0.67).
+#   Made by: ``rhythm_templates.rhythmic_fit``.
+BeatFit = npt.NDArray[np.float64]
+
+# CharacterShares: the three raw measures of Music Character before their scales.
+#   Shape: ``(windows, 3)``: one row for each 60 ms analysis window; the columns are the held share, the burst share and the
+#          beat fit.
+#   Meaning: the held energy over all the note energy and the burst energy over all the spectrum energy, each summed over the
+#            response time with linearly falling weights, and the ``BeatFit``; each from 0 to 1.
+#   Made by: ``music_character.character_shares``.
+CharacterShares = npt.NDArray[np.float64]
+
+# CharacterLevels: how tonal, percussive and rhythmic the music is.
+#   Shape: ``(windows, 3)`` (one row for each 60 ms analysis window) or ``(frames, 3)`` (one row for each frame, at its
+#          middle); the columns are Tonal, Percussive and Rhythmic.
+#   Meaning: each ``CharacterShares`` column on its fixed scale, from 0 (not at all) to 1 (strongly): the colormap row of a bar
+#            is ``rint(level x 255)``.
+#   Made by: ``music_character.character_levels`` (the windows), ``music_character.frame_levels`` (the frames).
+CharacterLevels = npt.NDArray[np.float64]
+
+# --- Rhythm templates (feature 055) -----------------------------------------------------------------------------------
+
+# StartAccents: how strongly each start of a voice begins.
+#   Shape: ``(starts,)``: one entry for each start of the voice (or each flux peak of a band), in time order.
+#   Meaning: the voice's rise at the start over the voice's median rise, clipped to 4, square-rooted (0 to 2; 1 is a typical
+#            start); for a start added from the flux, its flux over the band's median peak, the same way. For a flux peak alone,
+#            its flux over the largest flux within 1 s (0.1 to 1).
+#   Made by: ``voice_starts.voice_starts`` (the voices), ``voice_starts.flux_peaks`` (the peaks).
+StartAccents = npt.NDArray[np.float64]
+
+# StartRepeats: whether each start of a voice repeats a recent note.
+#   Shape: ``(starts,)``: one entry for each start of the voice, in time order.
+#   Meaning: true when the start's note was heard in the same voice within 2.5 s before it; never for a start added from the flux.
+#   Made by: ``voice_starts.voice_starts``.
+StartRepeats = npt.NDArray[np.bool_]
+
+# StartNotes: the note of each start of a voice.
+#   Shape: ``(starts,)``: one entry for each start of the voice, in time order.
+#   Meaning: the analysis column (0 = A1, 55 Hz, up to 83) of the voice's note that rose most at the start (for an added start, the
+#            voice's strongest note in the window after it), or -1 when none rose.
+#   Made by: ``voice_starts.voice_starts``.
+StartNotes = npt.NDArray[np.int64]
+
+# BandFlux: the spectral flux of the mix in four bands.
+#   Shape: ``(flux_frames, 4)``: one row for each flux frame after the first (2048 samples every 256); the columns are the bands
+#          all (30 to 8000 Hz), bass (52 to 155 Hz), middle (155 to 605 Hz) and top (605 to 8000 Hz).
+#   Meaning: the sum over the band's frequencies of how much the log-compressed magnitude ``log(1 + 1000 x |X| / max |X|)`` rose
+#            since the frame before, never below 0; no unit.
+#   Made by: ``voice_starts.band_flux``.
+BandFlux = npt.NDArray[np.float64]
+
+# FluxTimes: when each flux frame is.
+#   Shape: ``(flux_frames,)``: one entry for each row of ``BandFlux``.
+#   Meaning: seconds from the start of the file of the middle of the frame, increasing (5.8 ms apart at 44.1 kHz).
+#   Made by: ``voice_starts.band_flux``.
+FluxTimes = npt.NDArray[np.float64]
+
+# ReadingTempos: the tempo of the rhythm reading at each moment.
+#   Shape: ``(moments,)``: one entry for each moment, 0.5 s apart from 0.
+#   Meaning: beats per minute of the path's hypothesis, from 60 to 180 (``60 x 2^(0.015 k)``).
+#   Made by: ``rhythm_templates.rhythm_reading``.
+ReadingTempos = npt.NDArray[np.float64]
+
+# ReadingMeters: the beat division of the rhythm reading at each moment.
+#   Shape: ``(moments,)``: one entry for each moment.
+#   Meaning: 2 (the beat divided in 2, straight or swung) or 3 (divided in 3).
+#   Made by: ``rhythm_templates.rhythm_reading``.
+ReadingMeters = npt.NDArray[np.int64]
+
+# ReadingSwings: where the second eighth falls in the rhythm reading at each moment.
+#   Shape: ``(moments,)``: one entry for each moment.
+#   Meaning: the share of the beat at which the second eighth falls, 0.5 (straight), 0.58 or 0.63 (swung); 0 when the beat is
+#            divided in 3.
+#   Made by: ``rhythm_templates.rhythm_reading``.
+ReadingSwings = npt.NDArray[np.float64]
+
+# ReadingBars: the beats in a bar of the rhythm reading at each moment.
+#   Shape: ``(moments,)``: one entry for each moment.
+#   Meaning: 2, 3 or 4 beats.
+#   Made by: ``rhythm_templates.rhythm_reading``.
+ReadingBars = npt.NDArray[np.int64]
+
+# ReadingFits: how well the music around each moment fits a rhythm hypothesis.
+#   Shape: ``(moments,)``: one entry for each moment.
+#   Meaning: the score of a hypothesis (in a ``RhythmReading``, the path's): the weighted values of the starts on its grid less what
+#            randomly placed starts would earn, less the cost of the empty beats, plus the downbeat accents and the triplet figure, over
+#            the starts' total weight, less the tempo and feel preference, plus the bar repetition; 0 where no start is within 3 s.
+#            About 0.3 for free time or speech, 0.6 to 1.5 for music with a steady beat; with the clean starts (``clean_fits``,
+#            revision 1: no flux starts added in the bass) about 0.4 and 0.75 to 2. Also one moment's bar-repetition contrast.
+#   Made by: ``rhythm_templates.rhythm_reading`` (and ``rhythm_templates._contrast_at`` for a contrast).
+ReadingFits = npt.NDArray[np.float64]
+
+# MomentFlags: which moments of the rhythm reading have starts near them.
+#   Shape: ``(moments,)``: one entry for each moment.
+#   Meaning: true where a start of any voice is within 3 s (the starts' weight at the moment is above 0).
+#   Made by: ``rhythm_templates.template_scores``.
+MomentFlags = npt.NDArray[np.bool_]
+
+# DownbeatTimes: the downbeats of the rhythm reading.
+#   Shape: ``(downbeats,)``: one entry for each downbeat, in time order.
+#   Meaning: seconds from the start of the file, strictly increasing, at least half a bar apart: where the path's hypotheses place
+#            the first beat of a bar, with long gaps (silences) filled at the bar length before them.
+#   Made by: ``rhythm_templates.place_downbeats``.
+DownbeatTimes = npt.NDArray[np.float64]
+
+# TemplateScores: the score of every rhythm hypothesis at every moment.
+#   Shape: ``(moments, 1272)``: one row for each moment; the columns are ``rhythm_templates.HYPOTHESES``: 106 tempos x 4 feels x
+#          3 bars, tempo-major, then feel, then bar.
+#   Meaning: the ``ReadingFits`` of each hypothesis (0 for every hypothesis at a moment with no start near it).
+#   Made by: ``rhythm_templates.template_scores``.
+TemplateScores = npt.NDArray[np.float64]
+
+# TemplatePhases: where the grid of each scored hypothesis lies.
+#   Shape: ``(moments, 1272, 2)``: as ``TemplateScores``; the last axis is the phase and the downbeat offset.
+#   Meaning: the phase, the share of a beat by which the grid's beats are shifted from 0 s (0 to 1), and the offset, the beat (0 to
+#            bar - 1) counted from that phase that is the downbeat, of the best of each score: the downbeats are at
+#            ``(phase + offset + k x bar) x 60 / tempo`` seconds.
+#   Made by: ``rhythm_templates.template_scores``.
+TemplatePhases = npt.NDArray[np.float64]
+
+# RepeatContrast: how alike the pattern of note rises is to itself a lag later.
+#   Shape: ``(moments, lags + 1)``: one row for each moment of the rhythm reading; column ``k`` is a lag of ``k`` 60 ms windows
+#          (0 to 145; column 0 is 0).
+#   Meaning: the cosine of the square-rooted note rises of the windows around the moment and of the windows a lag later, each pair
+#            counted at its middle and weighted by the moment's triangle of 3 s: 1 when the pattern recurs exactly at that lag.
+#   Made by: ``rhythm_templates.repetition``.
+RepeatContrast = npt.NDArray[np.float64]

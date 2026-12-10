@@ -1,0 +1,35 @@
+templates3 (step 3: repetition at the bar, comb over 1-4 bars, gain 1.5, bar cost 6), 2026-12-08
+score_rhythm.py --plugin templates3.py --methods templates3,templates2 (rhythmic is a placeholder scale)
+
+file                   method             tempo   meter  rhythmic     bar
+invention.wav          templates3        100.0%  100.0%     95.7%       -
+piano-120bpm.wav       templates3        100.0%    0.0%    100.0%       -
+piano-108bpm.wav       templates3        100.0%  100.0%     98.8%  100.0%
+piano2-108bpm.wav      templates3        100.0%  100.0%    100.0%    0.0%
+almost2.wav            templates3         90.2%  100.0%     21.1%    0.0%
+sonata.wav             templates3         91.5%  100.0%     40.9%   91.5%
+Thunderer.wav          templates3         85.9%  100.0%     58.5%    0.0%
+WMTS.wav               templates3         94.4%  100.0%     90.4%   61.4%
+turnyourlove.wav       templates3         78.7%  100.0%     80.0%   89.4%
+02_Mean_.wav           templates3        100.0%  100.0%     96.1%  100.0%
+fotr-intro1-echo.wav   templates3         80.6%  100.0%     52.0%       -
+female-voice.wav       templates3             -       -     88.5%       -
+poly1.wav              templates3        100.0%  100.0%     73.4%       -
+
+ALL                    templates3         90.7%   97.7%     70.5%   57.8%
+
+invention.wav          templates2         95.0%  100.0%     90.2%       -
+piano-120bpm.wav       templates2        100.0%    0.0%    100.0%       -
+piano-108bpm.wav       templates2        100.0%  100.0%     96.2%    0.0%
+piano2-108bpm.wav      templates2        100.0%  100.0%     99.4%    0.0%
+almost2.wav            templates2         89.6%  100.0%     10.1%    0.0%
+sonata.wav             templates2         90.2%  100.0%     32.8%   90.2%
+Thunderer.wav          templates2         88.1%  100.0%     42.5%    0.0%
+WMTS.wav               templates2         92.5%  100.0%     73.3%    0.0%
+turnyourlove.wav       templates2         75.1%  100.0%     25.4%    0.0%
+02_Mean_.wav           templates2        100.0%  100.0%     79.9%    0.0%
+fotr-intro1-echo.wav   templates2         81.1%  100.0%     45.8%       -
+female-voice.wav       templates2             -       -     93.3%       -
+poly1.wav              templates2        100.0%  100.0%     21.7%       -
+
+ALL                    templates2         89.5%   97.7%     50.8%   12.1%

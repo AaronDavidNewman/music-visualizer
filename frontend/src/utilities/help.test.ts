@@ -316,30 +316,28 @@ describe("the image type help for Rhythm Circles (features 038 and 047)", () => 
     expect(text()).toContain("the difference between the last two peak tempos divided by the time between them");
   });
 
-  it("says how the notes vote: the starts of the notes, the note values, 18 tempos, 2 votes won and 1 lost, the limit", () => {
+  it("says how the rhythm is read: the starts of three voices, the tempos, the beat divisions, the bars, and the reading kept", () => {
     const t = text();
     for (const piece of [
-      "every time a new note starts",
-      "a half, a quarter, an eighth or a sixteenth note, any of those dotted, or a triplet note",
-      "18 tempos (76 to 144 beats per minute in steps of 4",
-      "the metronome markings",
-      "gets 2 votes (1 if it fits only as a dotted note or a triplet), and every tempo loses 1 vote",
-      "never below 0, and never above the Vote limit",
-      "A tempo with no votes is shown as 120",
-      "the rise of the notes of the music, placed on the rise of the sound itself",
-      "the times since each of the two starts before it", // the fifth round of feature 047
-      "once for a beat divided in 2 and once for a beat divided in 3",
-      "the tempo already shown stays",
+      "three voices (low, middle and high)",
+      "every tempo from 60 to 180 beats per minute",
+      "the beat divided in 2 (straight or swung eighths) or in 3",
+      "a bar of 2, 3 or 4 beats",
+      "the low notes count most",
+      "a pattern that repeats bar after bar counts for that bar",
+      "The best reading is kept until the music clearly changes",
       "A trill, a flurry of very short notes a step or two apart, is heard as out of time and is left out",
+      "120 until the first notes",
     ]) expect(t, piece).toContain(piece);
+    for (const gone of ["votes", "Vote limit", "76 to 144", "metronome markings"]) expect(t, gone).not.toContain(gone);
   });
 
-  it("puts the average of the best-voted tempos on the outside, then the best-voted tempo itself, and the local peak on the inside", () => {
+  it("puts the tempo on the outside, then the bar with its notch at the top on every downbeat, and the local peak on the inside", () => {
     const t = text();
-    const order = ["as the average of the best-voted tempos of the last 5 note starts and, inside it, as the best-voted tempo itself", "and on the inside the local peak", "The local peak, found from the peaks"];
+    const order = ["on the outside the tempo, in the middle the bar, and on the inside the local peak", "The bar circle turns once for each bar, with its notch at the top on every downbeat", "The local peak, found from the peaks"];
     const places = order.map((phrase) => t.indexOf(phrase));
     expect(places.every((p) => p >= 0)).toBe(true);
-    expect([...places].sort((a, b) => a - b)).toEqual(places); // in the order of the layers, from the outside in
+    expect([...places].sort((a, b) => a - b)).toEqual(places);
   });
 
   it("does not describe the tempo finder or the circles of the earlier versions of the feature", () => {
@@ -355,8 +353,8 @@ describe("the image type help for Rhythm Circles (features 038 and 047)", () => 
     expect(text()).toContain("an eighth");
   });
 
-  it("names the settings that apply: Vote limit and Minimum distance (not Extra notes since the fourth round of feature 047), and says the others are ignored", () => {
-    expect(text()).toContain("Vote limit and Minimum distance (for the peaks) apply to it");
+  it("names the setting that applies: Minimum distance (not the Vote limit since feature 055, not Extra notes since the fourth round of feature 047), and says the others are ignored", () => {
+    expect(text()).toContain("Minimum distance (for the peaks) applies to it");
     expect(text()).not.toContain("Extra notes");
     expect(text()).not.toContain("Prominence");
     expect(text()).toContain("the other settings are ignored");

@@ -61,7 +61,7 @@ export function formatThresholdSummary(value: number): string {
  * counterclockwise as bars of a polar bar graph), Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe and Polychord (feature 042: the loudest notes as a rosette
  * of links that bend by the circle of fifths), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
  * (feature 052: the notes as wave sources on lit water, drawn on the graphics card) and Membrane (feature 053: the same sources on a struck drumhead whose
- * edges, the edges of the picture, reflect the waves).
+ * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is).
  * (Tiles, Blended tiles, Circles, Circles paint and Concentric were removed in feature 040.)
  */
 export const IMAGE_TYPES = [
@@ -77,6 +77,7 @@ export const IMAGE_TYPES = [
   { value: "spirograph", label: "Spirograph" },
   { value: "ripples", label: "Ripples" },
   { value: "membrane", label: "Membrane" },
+  { value: "music-character", label: "Music Character" },
 ] as const;
 export const DEFAULT_IMAGE_TYPE = "contour";
 
@@ -292,7 +293,7 @@ export function isChromaticType(imageType: string): boolean {
   return imageType === "chromatic-decay" || imageType === "chromatic-wireframe";
 }
 
-/** Whether the picture is Rhythm Circles (feature 038): six notched rings turned by the two best-voted tempos (76 to 144 beats per minute) of the starts of the sustained loudest notes and by the local peak, each with its rate of change (feature 047). Its settings are Vote limit, Extra notes and Minimum distance. */
+/** Whether the picture is Rhythm Circles (feature 038): six notched rings turned by the tempo and the downbeats of the rhythm reading (feature 055) and by the local peaks. */
 export function isRhythmType(imageType: string): boolean {
   return imageType === "rhythm-circles";
 }
@@ -490,22 +491,6 @@ export function validateSpirographFade(value: string | number): string | null {
   return Number.isFinite(n) && n >= SPIROGRAPH_FADE_RANGE.min && n <= SPIROGRAPH_FADE_RANGE.max ? null : spirographFadeMessage;
 }
 
-/** Vote limit of Rhythm Circles (feature 047): the most votes a tempo can have, a whole number from 1 to 100; a low limit lets the tempos change quickly. */
-export const VOTE_LIMIT_RANGE = { min: 1, max: 100, step: 1 } as const;
-export const DEFAULT_VOTE_LIMIT = 40; // 20 until the fifth round of feature 047
-
-const voteLimitMessage = `The vote limit must be a whole number from ${VOTE_LIMIT_RANGE.min} to ${VOTE_LIMIT_RANGE.max}.`;
-
-/** Returns an error message, or null when Vote limit is a whole number from 1 to 100. */
-export function validateVoteLimit(value: string | number): string | null {
-  return validateWhole(value, VOTE_LIMIT_RANGE.min, VOTE_LIMIT_RANGE.max, voteLimitMessage);
-}
-
-/** The readout beside the slider and the summary item: the number. */
-export function formatVoteLimit(value: number): string {
-  return String(value);
-}
-
 /** Decay half-life of Energy graphs (feature 048): the seconds in which the recent value of a note halves, from 0.25 to 10 in steps of 0.25. */
 export const HALF_LIFE_RANGE = { min: 0.25, max: 10, step: 0.25 } as const;
 export const DEFAULT_HALF_LIFE = 2.5; // measured on the sample files: the best contrast
@@ -643,6 +628,27 @@ export function formatMembraneLifetime(value: number): string {
 /** The readout beside the slider and the summary item: "10%" for 0.1. */
 export function formatMembraneSpread(value: number): string {
   return `${Number((value * 100).toFixed(1))}%`;
+}
+
+/** Whether the picture is Music Character (feature 054): three bars for how tonal, percussive and rhythmic the music is, colored by the colormap. */
+export function isMusicCharacterType(imageType: string): boolean {
+  return imageType === "music-character";
+}
+
+/** Response time of Music Character: how many seconds of music the three bars look back over, a whole number from 1 to 15. */
+export const MUSIC_CHARACTER_RESPONSE_RANGE = { min: 1, max: 15, step: 1 } as const;
+export const DEFAULT_MUSIC_CHARACTER_RESPONSE = 4;
+
+const musicCharacterResponseMessage = `The Music Character response time must be a whole number of seconds from ${MUSIC_CHARACTER_RESPONSE_RANGE.min} to ${MUSIC_CHARACTER_RESPONSE_RANGE.max}.`;
+
+/** Returns an error message, or null when the Music Character Response time is a whole number of seconds from 1 to 15. */
+export function validateMusicCharacterResponse(value: string | number): string | null {
+  return validateWhole(value, MUSIC_CHARACTER_RESPONSE_RANGE.min, MUSIC_CHARACTER_RESPONSE_RANGE.max, musicCharacterResponseMessage);
+}
+
+/** The readout beside the slider and the summary item: "4 s". */
+export function formatMusicCharacterResponse(value: number): string {
+  return `${value} s`;
 }
 
 /**

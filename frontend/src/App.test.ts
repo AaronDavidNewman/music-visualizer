@@ -302,10 +302,9 @@ describe("the result summary for Rhythm Circles (feature 047)", () => {
   const summary = appSource.slice(appSource.indexOf('<ul class="summary">'), appSource.indexOf("</ul>", appSource.indexOf('<ul class="summary">')));
   const line = (label: string) => summary.split("\n").find((l) => l.includes(label)) ?? "";
 
-  it("shows the Vote limit for Rhythm Circles only, before Extra notes", () => {
-    expect(line("Vote limit:")).toContain("isRhythmType(result.image_type)");
-    expect(line("Vote limit:")).toContain("formatVoteLimit(result.vote_limit)");
-    expect(summary.indexOf("Vote limit:")).toBeLessThan(summary.indexOf("Extra notes (k):"));
+  it("no longer shows a Vote limit (feature 055 removed it)", () => {
+    expect(summary).not.toContain("Vote limit");
+    expect(appSource).not.toContain("formatVoteLimit");
   });
 
   it("shows the Extra notes line only for the pictures that take the loudest notes, and so not for Rhythm Circles", () => {
@@ -336,5 +335,16 @@ describe("the result summary of Membrane (feature 053)", () => {
     expect(lines("Spread:")).toHaveLength(1);
     expect(lines("Spread:")[0]).toContain("isMembraneType(result.image_type)");
     expect(lines("Spread:")[0]).toContain("formatMembraneSpread(result.membrane_spread)");
+  });
+});
+
+describe("the result summary of Music Character (feature 054)", () => {
+  const summary = appSource.slice(appSource.indexOf('<ul class="summary">'), appSource.indexOf("</ul>", appSource.indexOf('<ul class="summary">')));
+  const lines = (label: string) => summary.split("\n").filter((l) => l.includes(label));
+
+  it("shows the response time for Music Character only", () => {
+    expect(lines("Response time:")).toHaveLength(1);
+    expect(lines("Response time:")[0]).toContain("isMusicCharacterType(result.image_type)");
+    expect(lines("Response time:")[0]).toContain("formatMusicCharacterResponse(result.music_character_response)");
   });
 });

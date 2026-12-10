@@ -1,0 +1,16 @@
+file                   method             tempo   meter  rhythmic
+invention.wav          templates2         95.0%  100.0%     90.2%
+piano-120bpm.wav       templates2        100.0%    0.0%    100.0%
+piano-108bpm.wav       templates2        100.0%  100.0%     96.2%
+piano2-108bpm.wav      templates2        100.0%  100.0%     99.4%
+almost2.wav            templates2         89.6%  100.0%     10.1%
+sonata.wav             templates2         90.2%  100.0%     32.8%
+Thunderer.wav          templates2         88.1%  100.0%     42.5%
+WMTS.wav               templates2         92.5%  100.0%     73.3%
+turnyourlove.wav       templates2         75.1%  100.0%     25.4%
+02_Mean_.wav           templates2        100.0%  100.0%     79.9%
+fotr-intro1-echo.wav   templates2         81.1%  100.0%     45.8%
+female-voice.wav       templates2             -       -     93.3%
+poly1.wav              templates2        100.0%  100.0%     21.7%
+
+ALL                    templates2         89.5%   97.7%     50.8%

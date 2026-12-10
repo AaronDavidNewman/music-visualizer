@@ -25,7 +25,8 @@ import {
   formatMembraneLifetime,
   formatMembraneSpread,
   isMembraneType,
-  formatVoteLimit,
+  formatMusicCharacterResponse,
+  isMusicCharacterType,
   formatHalfLife,
   formatKeyHalfLife,
   formatSpirographHistory,
@@ -128,7 +129,7 @@ async function onSubmit(chosen: File, settings: JobSettings) {
             <li v-if="isMembraneType(result.image_type)">Number of sources: {{ formatMembraneSources(result.membrane_sources) }}</li>
             <li v-if="isMembraneType(result.image_type)">Ring lifetime: {{ formatMembraneLifetime(result.membrane_lifetime) }}</li>
             <li v-if="isMembraneType(result.image_type)">Spread: {{ formatMembraneSpread(result.membrane_spread) }}</li>
-            <li v-if="isRhythmType(result.image_type)">Vote limit: {{ formatVoteLimit(result.vote_limit) }}</li>
+            <li v-if="isMusicCharacterType(result.image_type)">Response time: {{ formatMusicCharacterResponse(result.music_character_response) }}</li>
             <li v-if="isEnergyType(result.image_type)">Decay half-life: {{ formatHalfLife(result.half_life) }}</li>
             <li v-if="isEnergyType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>
             <li v-if="hasBackground(result.image_type)">Background: {{ formatBackground(result.background) }}</li>

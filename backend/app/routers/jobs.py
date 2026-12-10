@@ -23,12 +23,15 @@ Order of operations:
        radius of its curves follow the place in the local energy peak) - ``local_peaks.measure_local_peaks()`` with ``frame_positions()``
        (the beat: ``BeatPositions`` ``(frames,)``), for Polychord also ``polychord.frame_tempos()`` (``FrameTempos``
        ``(frames,)``, from the same measurement). Rhythm Circles (feature 047) calls
-       ``rhythm_circles.rhythm_angles()`` (``CircleAngles`` ``(frames, 6)``) with the local peaks, the 60 ms windows of step 5 and the two channels of step 2 (the starts of the
-       notes are found in the windows and placed on the waveform, not found in the frames, so they do not depend on the frame rate) and the Vote limit; Extra notes plays no part.
+       ``rhythm_circles.rhythm_angles()`` (``CircleAngles`` ``(frames, 6)``) with the local peaks, the 60 ms windows of step 5 and the two channels of step 2 (the rhythm
+       is read from the windows and the waveform, not from the frames, so it does not depend on the frame rate: ``rhythm_templates``, feature 055); Extra notes plays no
+       part. A ``vote_limit`` that is still sent (the Vote limit of feature 047, removed by feature 055) is accepted and ignored.
     7. Average the windows into frames and draw them - ``frame_rendering.average_frames()`` then ``frame_rendering.write_frames()`` (for Energy Graphs (feature 048)
        ``recent_notes.recent_note_data()`` is made in the same call, from the 60 ms windows of step 5, the two channels of step 2 and the Decay half-life:
        ``RecentNoteData`` with ``ColorLevels`` ``(frames, 84)``; for Ripples (feature 052) and Membrane (feature 053) ``ripples.ripple_starts()``, from the same windows and
-       channels: ``RippleStarts`` with ``StartTimes`` ``(starts,)`` and ``StartAmounts`` ``(starts, 84)``) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
+       channels: ``RippleStarts`` with ``StartTimes`` ``(starts,)`` and ``StartAmounts`` ``(starts, 84)``; for Music Character (feature 054)
+       ``music_character.music_character_data()``, from the same windows and channels and the Response time: ``MusicCharacterData`` with
+       ``CharacterLevels`` ``(frames, 3)``) - one PNG for each frame in the frames folder of the job, and with ``export_obj`` (Contour and
        Chromatic Wireframe only) one OBJ file for each frame in its ``obj`` folder.
     8. Record the frame rate - ``render.json`` in the same folder - for the video that is made later.
     9. On any failure remove everything the job made (``_remove_job()``) and answer with the message; on success answer
@@ -105,7 +108,6 @@ from ..services.background import BACKGROUND_MESSAGE, DEFAULT_BACKGROUND, backgr
 from ..services.glow_trails import DEFAULT_GLOW, DEFAULT_TRAIL, GLOW_MESSAGE, TRAIL_MESSAGE, GlowTrails, check_glow, check_trail
 from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
-from ..services.tempo_votes import DEFAULT_VOTE_LIMIT, VOTE_LIMIT_MESSAGE, check_vote_limit
 from ..services.spirograph import (
     DEFAULT_FADE as DEFAULT_SPIROGRAPH_FADE,
     DEFAULT_HISTORY as DEFAULT_SPIROGRAPH_HISTORY,
@@ -130,6 +132,12 @@ from ..services.membrane import (
     check_membrane_lifetime,
     check_membrane_sources,
     check_membrane_spread,
+)
+from ..services.music_character import (
+    DEFAULT_RESPONSE as DEFAULT_MUSIC_CHARACTER_RESPONSE,
+    RESPONSE_MESSAGE as MUSIC_CHARACTER_RESPONSE_MESSAGE,
+    check_response_time,
+    music_character_data,
 )
 from ..services.ripples import (
     DEFAULT_LIFETIME as DEFAULT_RIPPLES_LIFETIME,
@@ -374,6 +382,18 @@ def _parse_membrane_settings(sources: str | None, lifetime: str | None, spread: 
     return MembraneSettings(int(values[0]), float(values[1]), float(values[2]))
 
 
+def _parse_music_character_response(text: str | None, sent: bool) -> float:
+    """The Response time of Music Character (feature 054), in seconds. Not sent means the default (4); anything sent must be a whole number of seconds
+    from 1 to 15 (an empty text, a word, a fraction and ``nan`` are refused too), or the answer is a 400 with the message of the setting. Parsed for every image
+    type."""
+    if text is None and not sent:
+        return DEFAULT_MUSIC_CHARACTER_RESPONSE
+    try:
+        return check_response_time(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=MUSIC_CHARACTER_RESPONSE_MESSAGE) from None
+
+
 def _parse_polychord_settings(notes: str | None, min_copies: str | None, max_copies: str | None, rotation: str | None, sent: set[str]) -> PolychordSettings:
     """The four settings of Polychord. A setting that is not sent takes its default; anything sent must be allowed (the
     number of notes a whole number 5..8, each number of copies a whole number 1..12, the maximum not under the minimum,
@@ -425,17 +445,6 @@ def _parse_spirograph_settings(
     except ValueError:
         raise HTTPException(status_code=400, detail=SPIROGRAPH_FADE_MESSAGE) from None
     return SpirographSettings(notes_value, history_value, fade_value, loud_inside_value)
-
-
-def _parse_vote_limit(text: str | None, sent: bool) -> int:
-    """The requested Vote limit of Rhythm Circles (feature 047). Not sent means the default (20); anything sent must be a whole number from 1 to 100 (an empty text, a
-    word and ``nan`` are refused too), or the answer is a 400 with the message of the setting."""
-    if text is None and not sent:
-        return DEFAULT_VOTE_LIMIT
-    try:
-        return check_vote_limit(float(text or ""))
-    except ValueError:
-        raise HTTPException(status_code=400, detail=VOTE_LIMIT_MESSAGE) from None
 
 
 def _parse_half_life(text: str | None, sent: bool) -> float:
@@ -617,6 +626,7 @@ def create_job(
     membrane_sources: str | None = Form(None),
     membrane_lifetime: str | None = Form(None),
     membrane_spread: str | None = Form(None),
+    music_character_response: str | None = Form(None),
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
@@ -648,7 +658,7 @@ def create_job(
     polar_notes_value = _parse_polar_notes(polar_notes, "polar_notes" in sent)
     polychord_settings_value = _parse_polychord_settings(polychord_notes, polychord_min_copies, polychord_max_copies, polychord_rotation, sent)
     spirograph_settings_value = _parse_spirograph_settings(spirograph_notes, spirograph_history, spirograph_fade, sent, spirograph_loud_inside)
-    vote_limit_value = _parse_vote_limit(vote_limit, "vote_limit" in sent)
+    # vote_limit (feature 047) is accepted and ignored since feature 055: the rhythm reading has no vote limit
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
     key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
     background_value = _parse_background(background, "background" in sent)
@@ -656,6 +666,7 @@ def create_job(
     trail_value = _parse_glow_trail(trail, "trail" in sent, DEFAULT_TRAIL, check_trail, TRAIL_MESSAGE)
     ripples_settings_value = _parse_ripples_settings(ripples_sources, ripples_lifetime, sent)
     membrane_settings_value = _parse_membrane_settings(membrane_sources, membrane_lifetime, membrane_spread, sent)
+    music_character_response_value = _parse_music_character_response(music_character_response, "music_character_response" in sent)
     extra_notes_value = _parse_extra_notes(
         extra_notes,
         "extra_notes" in sent,
@@ -729,14 +740,14 @@ def create_job(
             beat = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE).frame_positions(fps, frames)
         # the windows averaged into the frames (the note strengths that every picture is drawn from): made once, for write_frames
         values = average_frames(result, fps, frames)
-        # Rhythm Circles (features 038, 040 and 047) turns its two inner rings with the local peaks themselves (one
+        # Rhythm Circles (features 038, 040, 047 and 055) turns its two inner rings with the local peaks themselves (one
         # measurement, with the minimum distance of the request; the prominence is not a setting (feature 040): every
-        # measurement uses 20 percent) and its four outer rings with the average and the raw best-voted tempo of the starts of the
-        # notes (found from the rise of the note strengths and placed on the waveform; Vote limit, not Extra notes), not with the beat
+        # measurement uses 20 percent) and its four outer rings with the tempo and the downbeats of the rhythm reading (the starts of
+        # the voices matched against rhythmic grids, feature 055; not Extra notes), not with the beat
         rhythm = None
         if image_type_value == "rhythm-circles":
             peaks = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE)
-            rhythm = rhythm_angles(peaks, fps, frames, result.frames, left, right, vote_limit_value)  # the starts come from the 60 ms windows and the waveform, not the frames
+            rhythm = rhythm_angles(peaks, fps, frames, result.frames, left, right)  # the reading comes from the 60 ms windows and the waveform, not the frames
         # write_frames draws the frames (the averaged note values) as the chosen image type; for the contour, a resolution
         # above 1 first interpolates the grid of note values to a finer one, a number of notes below 84 first builds the picture from the notes with the most
         # energy in the file only, and an interpolate value above 1 draws only every n-th frame and makes the others
@@ -773,6 +784,12 @@ def create_job(
             # Membrane (feature 053): the same starts, and its three settings
             membrane=ripple_starts(result.frames, left, right, file_rate) if image_type_value == "membrane" else None,
             membrane_settings=membrane_settings_value,
+            # Music Character (feature 054): the three levels of every frame, from the 60 ms windows, the two channels and the Response time
+            music_character=(
+                music_character_data(result.frames, left, right, file_rate, fps, frames, music_character_response_value)
+                if image_type_value == "music-character"
+                else None
+            ),
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")
@@ -816,7 +833,6 @@ def create_job(
         "spirograph_history": spirograph_settings_value.history,
         "spirograph_fade": spirograph_settings_value.fade,
         "spirograph_loud_inside": spirograph_settings_value.loud_inside,
-        "vote_limit": vote_limit_value,
         "half_life": half_life_value,
         "key_half_life": key_half_life_value,
         "background": background_value,
@@ -827,6 +843,7 @@ def create_job(
         "membrane_sources": membrane_settings_value.sources,
         "membrane_lifetime": membrane_settings_value.lifetime,
         "membrane_spread": membrane_settings_value.spread,
+        "music_character_response": music_character_response_value,
         "extra_notes": extra_notes_value,
         "export_obj": export_obj_value,
         "obj_url": f"/api/jobs/{job_id}/obj" if export_obj_value else None,

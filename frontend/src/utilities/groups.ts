@@ -37,8 +37,8 @@ export const GROUPS: readonly GroupDefinition[] = [
   { id: "ripples", title: "Ripples", controls: ["ripples-sources", "ripples-lifetime"] },
   // Membrane (feature 053): the same two settings as Ripples (its own values) and how fast a train of crests widens; Held notes follows
   { id: "membrane", title: "Membrane", controls: ["membrane-sources", "membrane-lifetime", "membrane-spread"] },
-  // Rhythm Circles (feature 047): the Vote limit of the tempos voted from the starts of the notes; Local peaks (Minimum distance) follows (no Held notes: the starts do not come from the loudest notes since the fourth round)
-  { id: "rhythm-circles", title: "Rhythm Circles", controls: ["vote-limit"] },
+  // Music Character (feature 054): how many seconds of music the three bars look back over
+  { id: "music-character", title: "Music Character", controls: ["music-character-response"] },
   // Energy graphs (feature 048): the Decay half-life of the recent notes, and (feature 049) the Key half-life of the key votes, in seconds
   { id: "energy-graphs", title: "Energy graphs", controls: ["half-life", "key-half-life"] },
   // the Extra notes (feature 044) of the seven pictures that take the n loudest notes: one setting, in a group of its own after the group of the type
@@ -59,7 +59,7 @@ export const GROUPS: readonly GroupDefinition[] = [
 ];
 
 /** The ids of the groups that belong to one image type: exactly one of them follows the Image type group. */
-const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "rhythm-circles", "ripples", "membrane"];
+const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"];
 
 const byId = new Map(GROUPS.map((g) => [g.id, g]));
 
@@ -73,10 +73,10 @@ export function controlsIn(id: string): readonly string[] {
 
 /**
  * The ids of the groups shown for an image type, top to bottom: the top group, Colormap, Image type, the group of the type
- * (none for a type that is not one of the ten; Energy graphs has the Decay half-life, Rhythm Circles the Vote limit), Held notes for the seven pictures that take the n loudest notes
+ * (none for a type without settings of its own; Energy graphs has the Decay half-life; Rhythm Circles has none since feature 055 removed the Vote limit), Held notes for the seven pictures that take the n loudest notes
  * (Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord and Spirograph), Note layout for Decay, Decay Exp and Polar Chords,
  * Local peaks for Contour (with the checkbox) and for Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord and Spirograph (without it), and Image smoothing when the type draws a grid (Contour). Energy graphs has
- * the top group, Colormap, Image type and its own group (Decay half-life, feature 048). Rhythm Circles has the Rhythm Circles group (Vote limit) and Local peaks (without the checkbox), no Held notes.
+ * the top group, Colormap, Image type and its own group (Decay half-life, feature 048). Rhythm Circles has Local peaks (without the checkbox) only, no group of its own and no Held notes.
  */
 export function groupsFor(imageType: string): string[] {
   const ids = ["analysis", "colormap", "image-type"];

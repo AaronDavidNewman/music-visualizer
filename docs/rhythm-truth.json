@@ -1,0 +1,426 @@
+{
+  "about": [
+    "The right answers for the tempo of the reference recordings in backend/audio, to score any tempo method against (Rhythm Circles, Music Character's Rhythmic, a template matcher).",
+    "tempo: the beat a listener taps, in beats per minute. meter: how the beat is divided, 2 or 3 (null with meter_accept when the grouping is ambiguous). bar: beats in a bar, when known. pulse: the note value of the usual time between starts.",
+    "tempo_range: when given, any tempo in it, widened by 2% at each end, counts as right (an unsteady beat), and also_accept is scaled to it (an octave up: twice the range).",
+    "also_accept: other tempos that count as right (an octave of the same pulse a listener could also tap). rhythmic: whether the section has a steady beat at all (null: not known).",
+    "cues: what a listener hears the beat from, in the user's words (rhythms written as note lengths, 1 = the pulse note; (2) = a rest of 2).",
+    "source: 'user' = said by the user; 'user, inferred' = Claude's reading of what the user said, to confirm; 'check' = Claude's reading from the starts. The times are seconds.",
+    "Listening principles the user gave (2026-12-08): the beat comes from rhythmic patterns that a listener follows in the individual voices (the loudest note is often not the melodic one); repeated pitches mark the pattern; a strong, established tempo and grouping are kept until something contradicts them, even through silence or weaker passages; low instruments (bass, low brass, pedal bass, ostinato) usually carry the beat."
+  ],
+  "recordings": [
+    {
+      "file": "invention.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 73.4,
+          "rhythmic": true,
+          "tempo": 74,
+          "meter": 2,
+          "bar": null,
+          "pulse": "16th",
+          "also_accept": [
+            148
+          ],
+          "source": "user",
+          "cues": "Computer-played, all 16ths or 8ths in 2 voices.",
+          "note": "The user said 8ths at 158 or 16ths at 74, either fine; the starts are 0.203 s apart, which is 148 for 8ths."
+        }
+      ]
+    },
+    {
+      "file": "piano-120bpm.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 41.0,
+          "rhythmic": true,
+          "tempo": 120,
+          "meter": 3,
+          "bar": null,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Computer-made, steady. The pattern 1 1 1 2 1 3 (8ths) is heard at once as a beat divided in 3: 120 with 8ths, not 90 with 16ths."
+        }
+      ]
+    },
+    {
+      "file": "piano-108bpm.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 58.9,
+          "rhythmic": true,
+          "tempo": 108,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Computer-made, steady at the tempo in the name."
+        }
+      ]
+    },
+    {
+      "file": "piano2-108bpm.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 76.7,
+          "rhythmic": true,
+          "tempo": 108,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Computer-made, steady. Some passages move in quarter notes (0.54 s gaps)."
+        }
+      ]
+    },
+    {
+      "file": "almost2.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 19,
+          "rhythmic": true,
+          "tempo": 92.5,
+          "tempo_range": [
+            90,
+            95
+          ],
+          "meter": 2,
+          "bar": 4,
+          "pulse": "quarter",
+          "also_accept": [
+            185
+          ],
+          "source": "user, inferred",
+          "cues": "Jazz. A pedal bass: the same bass note repeated, usually on beats 2 and 4 (sometimes 1 and 3); the tempo comes from it. Swing does not change the meter: it is how the 8ths are spaced, the first usually taking more than half the beat (user, 2026-12-08).",
+          "note": "Inferred: the user explained the pedal bass as where the tempo comes from; the steady quarter-note bass starts at 0:19."
+        },
+        {
+          "from": 19,
+          "to": 168.0,
+          "rhythmic": true,
+          "tempo": 92.5,
+          "tempo_range": [
+            90,
+            95
+          ],
+          "meter": 2,
+          "bar": 4,
+          "pulse": "quarter",
+          "also_accept": [
+            185
+          ],
+          "source": "user",
+          "cues": "A (mostly) steady quarter note in the bass gives the tempo. The trumpet line is swung (uneven 8ths); the bass keeps the beat. Earlier description: about 180 in groups of four, read as 90, cut time; only bass at 33.156-35.833 s (8 notes). Swing does not change the meter: it is how the 8ths are spaced, the first usually taking more than half the beat (user, 2026-12-08).",
+          "note": "The beat is not very steady in this recording."
+        }
+      ]
+    },
+    {
+      "file": "sonata.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 12,
+          "rhythmic": true,
+          "tempo": 116,
+          "meter": 2,
+          "bar": 3,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "A motif that outlines 3/4: 1 1 1 1 2 / 2 2 2 (1 = 8th). The repeated last quarter notes stress the 3/4."
+        },
+        {
+          "from": 12,
+          "to": 33,
+          "rhythmic": true,
+          "tempo": 116,
+          "meter": 2,
+          "bar": 3,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "B section: the motif 1 1 1 1 2 / 1 1 1 1 2 in the middle organ notes keeps the 3; the quarter note does not change. The 3/4 feeling is weaker but the beat stays steady. The repeating pitches are the key; the loudest note is not always the melodic one."
+        },
+        {
+          "from": 33,
+          "to": 50,
+          "rhythmic": true,
+          "tempo": 116,
+          "meter": 2,
+          "bar": 3,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Articulations of an 8th and two 16ths, then four 8ths, indicate the 3."
+        },
+        {
+          "from": 50,
+          "to": 190.7,
+          "rhythmic": true,
+          "tempo": 116,
+          "meter": 2,
+          "bar": 3,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "The 3/4 feeling gets weaker, but the 3 is established so strongly by now that there is no reason to change it."
+        }
+      ]
+    },
+    {
+      "file": "Thunderer.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 5,
+          "rhythmic": true,
+          "tempo": 123,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "The unison opening rhythm 3 1 3 1 / 1 1 1 1 1 (2) (1 = 8th): unison and the pattern strongly give the 8th, so strongly that the beat carries through the silent beat 4 after the last 8th ((2) is an agogic rest on beat 4).",
+          "note": "The end of the opening (5 s) is Claude's guess. The tempo goes between 122 and 124 and may get a bit faster in spots (user, 2026-12-08).",
+          "tempo_range": [
+            122,
+            124
+          ]
+        },
+        {
+          "from": 5,
+          "to": 158.0,
+          "rhythmic": true,
+          "tempo": 123,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "The tempo never changes. The strongest cues are the quarter notes in the low brass and the quiet off-beats (the second 8th) in the middle brass, which outline the quarter. Once a tempo is strongly established, keep it until something contradicts it.",
+          "tempo_range": [
+            122,
+            124
+          ],
+          "note": "The tempo goes between 122 and 124 and may get a bit faster in spots (user, 2026-12-08)."
+        }
+      ]
+    },
+    {
+      "file": "WMTS.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 382.0,
+          "rhythmic": true,
+          "tempo": 107,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Pop.",
+          "note": "The current voting misreads 285-315 s as 140 in 3. The tempo is 106-108 (user, 2026-12-08); 105 was the spec 047 target.",
+          "tempo_range": [
+            106,
+            108
+          ]
+        }
+      ]
+    },
+    {
+      "file": "turnyourlove.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 312.7,
+          "rhythmic": true,
+          "tempo": 103,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Pop.",
+          "tempo_range": [
+            102,
+            104
+          ],
+          "note": "The tempo floats between 102 and 104 (user, 2026-12-08); 100 was the spec 047 target."
+        }
+      ]
+    },
+    {
+      "file": "02_Mean_.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 74.6,
+          "rhythmic": true,
+          "tempo": 105,
+          "meter": 2,
+          "bar": 4,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Syncopated pop; harder, but in 2.",
+          "note": "The current voting has misread it as 140 in 3."
+        }
+      ]
+    },
+    {
+      "file": "fotr-intro1-echo.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 60,
+          "rhythmic": false,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "user",
+          "cues": "Tonal but not rhythmic in the first minute."
+        },
+        {
+          "from": 60,
+          "to": 130,
+          "rhythmic": false,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "user, inferred",
+          "note": "Inferred from 'it goes out of time again at about 140 s'."
+        },
+        {
+          "from": 130,
+          "to": 140,
+          "rhythmic": true,
+          "tempo": null,
+          "meter": null,
+          "meter_accept": [
+            2,
+            3
+          ],
+          "bar": null,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Ostinato 8ths in the bass indicate a quarter note; the grouping in 2 or 3 is not clear.",
+          "note": "The tempo was not given; score only whether it reads as rhythmic."
+        },
+        {
+          "from": 140,
+          "to": 160,
+          "rhythmic": false,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "user",
+          "cues": "Out of time again."
+        },
+        {
+          "from": 160,
+          "to": 180,
+          "rhythmic": true,
+          "tempo": 144,
+          "meter": null,
+          "meter_accept": [
+            2,
+            3
+          ],
+          "bar": null,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "Steady 8ths in the trumpets give a fairly strong 144; the grouping keeps 3 against 2 a little ambiguous, and triplets in the bass make it 2 over 3."
+        },
+        {
+          "from": 180,
+          "to": 270,
+          "rhythmic": true,
+          "tempo": 144,
+          "meter": 2,
+          "bar": null,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user, inferred",
+          "cues": "From 180 s, an 8th and two 16ths in the trumpets indicate the quarter, with half notes in the other trumpet voices. Hard to piece together from the samples, but that is what the ears hear.",
+          "note": "Tempo 144 continuing from 160 s, meter 2 and the end at 270 s are Claude's inference; the starts become irregular after about 270 s."
+        },
+        {
+          "from": 270,
+          "to": 340.8,
+          "rhythmic": null,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "check",
+          "note": "Not described."
+        }
+      ]
+    },
+    {
+      "file": "female-voice.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 52.0,
+          "rhythmic": false,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "user",
+          "cues": "Speech: no steady beat."
+        }
+      ]
+    },
+    {
+      "file": "poly1.wav",
+      "sections": [
+        {
+          "from": 0,
+          "to": 6,
+          "rhythmic": null,
+          "tempo": null,
+          "meter": null,
+          "bar": null,
+          "pulse": null,
+          "also_accept": [],
+          "source": "check",
+          "note": "Before the 8ths begin."
+        },
+        {
+          "from": 6,
+          "to": 124.6,
+          "rhythmic": true,
+          "tempo": 116,
+          "meter": 2,
+          "bar": null,
+          "pulse": "8th",
+          "also_accept": [],
+          "source": "user",
+          "cues": "The 8ths from about 6 s give the quarter note. Polyrhythmic: every 30 s or so tempos overlap; 116 stays steady in the bass while the melody changes tempo over the top. The bass tempo is the answer."
+        }
+      ]
+    }
+  ]
+}

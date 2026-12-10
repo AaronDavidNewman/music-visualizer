@@ -1,0 +1,32 @@
+templates4 with the tuned rhythmic level (median fit over +-8 s, scaled 0.40-0.55) against today's Music Character, 2026-12-08
+
+file                   method             tempo   meter  rhythmic     bar
+invention.wav          templates4        100.0%  100.0%     94.4%       -
+invention.wav          music-character        -       -     85.0%       -
+piano-120bpm.wav       templates4        100.0%  100.0%     99.4%       -
+piano-120bpm.wav       music-character        -       -     84.6%       -
+piano-108bpm.wav       templates4        100.0%  100.0%     99.6%  100.0%
+piano-108bpm.wav       music-character        -       -     80.4%       -
+piano2-108bpm.wav      templates4        100.0%  100.0%    100.0%    0.0%
+piano2-108bpm.wav      music-character        -       -     96.8%       -
+almost2.wav            templates4         90.9%  100.0%     46.5%    0.0%
+almost2.wav            music-character        -       -     26.1%       -
+sonata.wav             templates4         92.2%   92.5%     91.3%   92.2%
+sonata.wav             music-character        -       -     51.5%       -
+Thunderer.wav          templates4         91.2%  100.0%     53.0%    0.0%
+Thunderer.wav          music-character        -       -     45.8%       -
+WMTS.wav               templates4         97.5%  100.0%     96.8%   61.4%
+WMTS.wav               music-character        -       -     67.2%       -
+turnyourlove.wav       templates4         82.1%  100.0%     96.5%   93.6%
+turnyourlove.wav       music-character        -       -     42.7%       -
+02_Mean_.wav           templates4        100.0%  100.0%     99.5%  100.0%
+02_Mean_.wav           music-character        -       -     69.3%       -
+fotr-intro1-echo.wav   templates4         89.3%  100.0%     78.3%       -
+fotr-intro1-echo.wav   music-character        -       -     54.4%       -
+female-voice.wav       templates4             -       -     99.5%       -
+female-voice.wav       music-character        -       -     88.3%       -
+poly1.wav              templates4        100.0%  100.0%    100.0%       -
+poly1.wav              music-character        -       -     49.8%       -
+
+ALL                    templates4         93.1%   99.2%     86.5%   58.8%
+ALL                    music-character        -       -     57.0%       -

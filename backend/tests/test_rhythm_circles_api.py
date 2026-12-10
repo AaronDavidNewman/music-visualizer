@@ -1,5 +1,5 @@
 """The ``rhythm-circles`` image type through ``POST /api/jobs``: the type, the local peaks settings, a click track end to end, silence, the ignored settings (feature 038),
-and since feature 047 the six rings, the Vote limit and the Extra notes of the voted tempos."""
+since feature 047 the six rings and the Extra notes, and since feature 055 the rhythm reading (the Vote limit is accepted and ignored)."""
 
 import io
 
@@ -107,8 +107,8 @@ def expected_turns(spy, index=0):
 
 
 def test_rhythm_circles_is_the_seventh_image_type_and_the_message_lists_all_eight():
-    assert IMAGE_TYPES[6] == "rhythm-circles" and len(IMAGE_TYPES) == 12
-    assert TYPE_MESSAGE.endswith("polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane.")
+    assert IMAGE_TYPES[6] == "rhythm-circles" and len(IMAGE_TYPES) == 13
+    assert TYPE_MESSAGE.endswith("polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, spirograph, ripples, membrane, music-character.")
 
 
 @pytest.mark.parametrize("name", ["rhythm_circles", "rhythmcircles", "Rhythm-Circles", "rhythm-circles ", "rhythm", "rhythm-", "RHYTHM-CIRCLES", "rhythm-circle", ""])
@@ -167,13 +167,12 @@ def test_the_notch_of_the_local_peak_advances_its_rate_in_turns_a_minute_from_on
         assert apart(gain, tempo / 60.0 / FPS) * 360 < 8, (first, gain, tempo)  # a frame is a tenth of a second: about 72 degrees
 
 
-def test_the_notch_of_the_first_and_second_tempo_rings_advances_by_a_tempo_from_76_to_144_beats_per_minute(client, monkeypatch):
+def test_the_notch_of_the_tempo_ring_advances_by_a_tempo_from_60_to_180_beats_per_minute(client, monkeypatch):
     spy = Spy(monkeypatch)
     job = rhythm(client, pulse_wav()).json()
     for first in (30, 40, 50):
-        for ring in (1, 3):  # the average and the raw first voted tempo
-            gain = (notch_turns(picture(client, job, first + 1), ring) - notch_turns(picture(client, job, first), ring)) % 1.0
-            assert 76 / 60 / FPS - 0.02 <= gain <= 144 / 60 / FPS + 0.02, (first, ring, gain)  # the tempo is a voted one (76 to 144) or the starting 120
+        gain = (notch_turns(picture(client, job, first + 1), 1) - notch_turns(picture(client, job, first), 1)) % 1.0
+        assert 60 / 60 / FPS - 0.02 <= gain <= 180 / 60 / FPS + 0.02, (first, gain)  # the reading's tempo (60 to 180) or the starting 120
     assert len(spy.rhythm_results) == 1
 
 
@@ -242,7 +241,7 @@ def test_a_silent_file_turns_the_three_levels_at_the_defaults_and_leaves_the_thr
     assert spy.results[0].peaks == ()
     for i in range(job["frame_count"]):
         image = picture(client, job, i)
-        for k, rpm in ((1, 120.0), (3, 120.0), (5, 60.0)):  # the starting tempo 120 twice and the default rate 60 of a peak: revolutions per minute
+        for k, rpm in ((1, 120.0), (3, 30.0), (5, 60.0)):  # the starting tempo 120, a bar of 4 at it (30) and the default rate 60 of a peak: revolutions per minute
             assert apart(notch_turns(image, k), (i + 0.5) / FPS * rpm / 60.0) * 360 < 3, (i, k)
         for k in (2, 4, 6):  # their rates of change
             assert apart(notch_turns(image, k), 0.0) * 360 < 3, (i, k)
@@ -334,29 +333,19 @@ def test_write_frames_ignores_the_data_for_another_type(tmp_path):
         assert (tmp_path / "with" / f"frame_{i:06d}.png").read_bytes() == (tmp_path / "without" / f"frame_{i:06d}.png").read_bytes()
 
 
-# --- the Vote limit of the voted tempos (feature 047; the Extra notes play no part since the fourth round) -----------------------------------------------------------------
-
-VOTE_MESSAGE = "The vote limit must be a whole number from 1 to 100."
+# --- the rhythm reading (feature 055; the Vote limit of feature 047 is accepted and ignored; the Extra notes play no part) -------------------------------------
 
 
-def test_the_job_calls_rhythm_angles_with_the_60_ms_windows_the_two_channels_and_the_vote_limit_and_measures_the_peaks_once(client, monkeypatch):
+def test_the_job_calls_rhythm_angles_with_the_60_ms_windows_and_the_two_channels_and_measures_the_peaks_once(client, monkeypatch):
     spy = Spy(monkeypatch)
     job = rhythm(client, pulse_wav()).json()
     assert len(spy.calls) == 1 and len(spy.rhythm_calls) == 1
-    peaks, fps, frames, values, left, right, limit = spy.rhythm_calls[0]
+    peaks, fps, frames, values, left, right = spy.rhythm_calls[0]
     assert peaks is spy.results[0] and fps == FPS and frames == job["frame_count"]
-    assert values.ndim == 2 and values.shape[1] == 88 and limit == 40  # the default (20 until the fifth round of feature 047)
-    assert left.ndim == 1 and left.shape == right.shape and left.shape[0] > 0  # the two channels of the file, to place the starts on the waveform
+    assert values.ndim == 2 and values.shape[1] == 88
+    assert left.ndim == 1 and left.shape == right.shape and left.shape[0] > 0  # the two channels of the file, for the reading
     assert values.shape[0] != frames  # the windows of the analysis (one every 60 ms), not the frames
-    assert job["extra_notes"] == 2 and job["vote_limit"] == 40  # the default Vote limit since the fifth round of feature 047
-
-
-def test_the_vote_limit_that_is_sent_is_used_and_echoed(client, monkeypatch):
-    spy = Spy(monkeypatch)
-    job = rhythm(client, tiny(), vote_limit="5").json()
-    assert job["vote_limit"] == 5 and spy.rhythm_calls[0][6] == 5
-    job = rhythm(client, tiny(), vote_limit="100", extra_notes="5").json()
-    assert job["vote_limit"] == 100 and job["extra_notes"] == 5 and spy.rhythm_calls[1][6] == 100
+    assert job["extra_notes"] == 2 and "vote_limit" not in job
 
 
 def test_the_extra_notes_do_not_change_the_rhythm_circles(client, monkeypatch):
@@ -364,24 +353,22 @@ def test_the_extra_notes_do_not_change_the_rhythm_circles(client, monkeypatch):
     for extra in ("1", "3", "5"):
         assert rhythm(client, pulse_wav(), extra_notes=extra).json()["extra_notes"] == int(extra)  # still accepted and echoed
     first, *others = spy.rhythm_results
-    assert all(np.array_equal(first.angles, other.angles) for other in others)  # the starts are not found among the loudest notes any more
+    assert all(np.array_equal(first.angles, other.angles) for other in others)
 
 
-@pytest.mark.parametrize("text", ["0", "101", "2.5", "abc", "", "nan", "inf", "-1", "1e3"])
-def test_a_vote_limit_that_is_not_a_whole_number_from_1_to_100_is_refused_before_the_file_is_read_and_nothing_is_left_behind(client, monkeypatch, text):
-    spy = Spy(monkeypatch)
+@pytest.mark.parametrize("text", ["0", "101", "2.5", "abc", "", "nan", "20"])
+def test_a_vote_limit_that_is_still_sent_is_accepted_ignored_and_not_echoed(client, text):
+    plain = rhythm(client, tiny()).json()
     r = rhythm(client, tiny(), vote_limit=text)
-    assert r.status_code == 400 and r.json()["detail"] == VOTE_MESSAGE
-    assert leftovers() == [] and spy.calls == []  # nothing was measured: the file was not read
+    assert r.status_code == 200, r.text
+    assert "vote_limit" not in r.json()
+    assert raws(client, r.json()) == raws(client, plain)
 
 
 @pytest.mark.parametrize("image_type", IMAGE_TYPES)
-def test_the_vote_limit_is_checked_and_echoed_for_every_image_type(client, image_type):
-    ok = post(client, tiny(), image_type=image_type, vote_limit="7")
-    assert ok.status_code == 200 and ok.json()["vote_limit"] == 7
-    assert post(client, tiny(), image_type=image_type).json()["vote_limit"] == 40  # the default
-    bad = post(client, tiny(), image_type=image_type, vote_limit="0")
-    assert bad.status_code == 400 and bad.json()["detail"] == VOTE_MESSAGE
+def test_the_vote_limit_is_neither_checked_nor_echoed_for_any_image_type(client, image_type):
+    r = post(client, tiny(), image_type=image_type, vote_limit="0")
+    assert r.status_code == 200 and "vote_limit" not in r.json()
 
 
 def test_the_extra_notes_of_rhythm_circles_are_accepted_up_to_8_like_a_picture_that_ignores_them(client):
@@ -389,28 +376,6 @@ def test_the_extra_notes_of_rhythm_circles_are_accepted_up_to_8_like_a_picture_t
         assert rhythm(client, tiny(), extra_notes=value).status_code == 200
     r = rhythm(client, tiny(), extra_notes="9")
     assert r.status_code == 400 and r.json()["detail"] == "The extra notes must be a whole number from 1 to 8."
-
-
-def test_a_different_vote_limit_changes_the_pictures_of_a_file_whose_spacing_changes(client):
-    low = rhythm(client, changing_notes_wav(), vote_limit="2").json()
-    high = rhythm(client, changing_notes_wav(), vote_limit="100").json()
-    assert raws(client, low) != raws(client, high)
-
-
-def tone(seconds, hertz=440.0, rate=44100):
-    time = np.arange(int(seconds * rate)) / rate
-    return 0.5 * np.sin(2 * np.pi * hertz * time) * np.minimum(1.0, np.minimum(time, seconds - time) * 200)
-
-
-def changing_notes_wav():
-    """Notes of different pitch every 0.4 s for 12 s, then every 0.65 s for 12 s, as a WAV (the spacing changes, so the two limits rank the tempos differently)."""
-    rate = 44100
-    pieces = []
-    for index in range(30):
-        pieces.append(tone(0.4, 220.0 * 2 ** ((index * 5 % 12) / 12), rate))
-    for index in range(18):
-        pieces.append(tone(0.65, 220.0 * 2 ** ((index * 7 % 12) / 12), rate))
-    return wav_bytes(np.concatenate(pieces))
 
 
 def test_the_other_image_types_make_the_same_pictures_whatever_the_vote_limit(client):
