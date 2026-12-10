@@ -32,8 +32,8 @@ def pictures(client, job):
     return [np.asarray(Image.open(io.BytesIO(f)).convert("RGB")) for f in served(client, job)]
 
 
-def test_it_is_the_last_of_the_thirteen_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[-1] == TYPE and len(IMAGE_TYPES) == 13
+def test_it_is_the_last_of_the_fourteen_image_types_and_the_message_lists_them():
+    assert IMAGE_TYPES[-1] == TYPE and len(IMAGE_TYPES) == 14
     assert TYPE_MESSAGE.endswith("ripples, membrane, music-character.")
 
 

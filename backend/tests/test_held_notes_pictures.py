@@ -231,4 +231,4 @@ def test_write_frames_refuses_a_bad_extra_notes_before_writing_anything(tmp_path
 
 
 def test_every_image_type_is_known_to_this_test():
-    assert set(SEVEN) <= set(IMAGE_TYPES) and len(IMAGE_TYPES) == 13
+    assert set(SEVEN) <= set(IMAGE_TYPES) and len(IMAGE_TYPES) == 14

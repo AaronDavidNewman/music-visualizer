@@ -9,7 +9,7 @@ const COMMON_TOP = ["window-size", "frame-rate", "colormap", "image-type"];
 const BACKGROUND = ["background"]; // feature 050: the last group of every picture but Contour
 const GLOW = ["glow", "trail"]; // feature 051: Spirograph and Polychord, before Background
 const BEAT = ["beat-coloring", "peak-distance"];
-const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046, Ripples feature 052, Membrane feature 053; not Rhythm Circles since the fourth round of feature 047)
+const SEVEN = ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "polycurve", "spirograph", "ripples", "membrane"]; // the pictures that take the n loudest notes (feature 044, Spirograph feature 046, Ripples feature 052, Membrane feature 053; not Rhythm Circles since the fourth round of feature 047)
 const EXPECTED: Record<string, string[]> = {
   contour: [...COMMON_TOP, "threshold", "notes", "wave-count", "export-obj", ...BEAT, "resolution", "interpolate", "gaussian"],
   decay: [...COMMON_TOP, "decay-rate", "decay-low", "decay-medium", "decay-high", "decay-saturated", "extra-notes", "note-layout", "peak-distance", ...BACKGROUND],
@@ -20,6 +20,7 @@ const EXPECTED: Record<string, string[]> = {
   "rhythm-circles": [...COMMON_TOP, "peak-distance", ...BACKGROUND], // Minimum distance of the peaks (feature 055 removed the Vote limit); the data is not smoothed
   "chromatic-wireframe": [...COMMON_TOP, "threshold", "chromatic-decay-rate", "extra-notes", "export-obj", "peak-distance", ...BACKGROUND], // the controls of Chromatic Decay (feature 039)
   polychord: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 042; feature 051: Glow and trails
+  polycurve: [...COMMON_TOP, "polychord-notes", "polychord-min-copies", "polychord-max-copies", "polychord-rotation", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // Polychord's settings
   spirograph: [...COMMON_TOP, "spirograph-notes", "spirograph-history", "spirograph-fade", "spirograph-loud-inside", "extra-notes", "peak-distance", ...GLOW, ...BACKGROUND], // feature 046: the beat sets the turns and the big circle
   ripples: [...COMMON_TOP, "ripples-sources", "ripples-lifetime", "extra-notes"], // feature 052: no beat, no background (the water fills the picture), no glow
   membrane: [...COMMON_TOP, "membrane-sources", "membrane-lifetime", "membrane-spread", "extra-notes"], // feature 053: as Ripples, with the Spread
@@ -67,14 +68,15 @@ describe("the groups", () => {
 describe("the groups shown for each image type", () => {
   it.each(TYPES)("are, for %s, in this order: the top group, Colormap, Image type, the type's group, Image smoothing", (type) => {
     const want = ["analysis", "colormap", "image-type"];
-    if (type !== "rhythm-circles") want.push(type); // every type has a group of its own (Energy graphs since feature 048), except Rhythm Circles since feature 055 removed its Vote limit
+    if (type === "polycurve") want.push("polychord"); // Polycurve has Polychord's settings, in Polychord's group
+    else if (type !== "rhythm-circles") want.push(type); // every type has a group of its own (Energy graphs since feature 048), except Rhythm Circles since feature 055 removed its Vote limit
     if (SEVEN.includes(type)) want.push("held-notes"); // feature 044: the seven pictures that take the n loudest notes
     if (type === "contour" || type === "chromatic-wireframe") want.push("obj-export"); // feature 045: the two pictures with the 3D export
     if (type === "decay" || type === "decay-exp" || type === "polar-chords") want.push("note-layout");
     if (type === "contour") want.push("local-peaks");
-    if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "spirograph") want.push("concentric-peaks");
+    if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "polycurve" || type === "spirograph") want.push("concentric-peaks");
     if (type === "contour") want.push("image-smoothing");
-    if (type === "polychord" || type === "spirograph") want.push("glow-trails"); // feature 051
+    if (type === "polychord" || type === "polycurve" || type === "spirograph") want.push("glow-trails"); // feature 051
     if (type !== "contour" && type !== "ripples" && type !== "membrane") want.push("background"); // feature 050: last, for every picture but Contour (and Ripples and Membrane, features 052 and 053)
     expect(groupsFor(type)).toEqual(want);
   });
@@ -481,8 +483,9 @@ describe("the groups of Polychord (feature 042)", () => {
     }
   });
 
-  it("is in the groups of no other type", () => {
-    for (const type of TYPES.filter((t) => t !== "polychord")) expect(groupsFor(type), type).not.toContain("polychord");
+  it("is in the groups of no other type but Polycurve, which shares its settings", () => {
+    expect(groupsFor("polycurve")).toEqual(groupsFor("polychord"));
+    for (const type of TYPES.filter((t) => t !== "polychord" && t !== "polycurve")) expect(groupsFor(type), type).not.toContain("polychord");
   });
 });
 
@@ -494,11 +497,11 @@ describe("the Held notes group (feature 044)", () => {
     expect(rowsOf(controlsIn("held-notes").length)).toEqual([1]);
   });
 
-  it("is shown for exactly the nine pictures that take the n loudest notes, right after the group of the type", () => {
+  it("is shown for exactly the ten pictures that take the n loudest notes, right after the group of the type", () => {
     for (const type of TYPES) {
       const ids = groupsFor(type);
       if (SEVEN.includes(type)) {
-        expect(ids.indexOf("held-notes"), type).toBe(ids.indexOf(type) + 1);
+        expect(ids.indexOf("held-notes"), type).toBe(ids.indexOf(type === "polycurve" ? "polychord" : type) + 1); // Polycurve's group is Polychord's
         expect(groupOf("extra-notes", type), type).toBe("held-notes");
       } else {
         expect(ids, type).not.toContain("held-notes");

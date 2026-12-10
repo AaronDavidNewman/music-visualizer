@@ -59,7 +59,7 @@ export function formatThresholdSummary(value: number): string {
  * The kinds of picture: Contour (the notes drawn as a filled contour map, the default), Decay (a circle for each of the 84 notes, each a disc that keeps points and fades into its
  * neighbours), Decay Exp (Decay with the points gained and lost along an exponential curve), Polar Chords (the loudest notes clockwise and the chord of the frame
  * counterclockwise as bars of a polar bar graph), Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe and Polychord (feature 042: the loudest notes as a rosette
- * of links that bend by the circle of fifths), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
+ * of links that bend by the circle of fifths), Polycurve (Polychord with each link a smooth curve through the corners), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
  * (feature 052: the notes as wave sources on lit water, drawn on the graphics card) and Membrane (feature 053: the same sources on a struck drumhead whose
  * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is).
  * (Tiles, Blended tiles, Circles, Circles paint and Concentric were removed in feature 040.)
@@ -74,6 +74,7 @@ export const IMAGE_TYPES = [
   { value: "rhythm-circles", label: "Rhythm Circles" },
   { value: "chromatic-wireframe", label: "Chromatic Wireframe" },
   { value: "polychord", label: "Polychord" },
+  { value: "polycurve", label: "Polycurve" },
   { value: "spirograph", label: "Spirograph" },
   { value: "ripples", label: "Ripples" },
   { value: "membrane", label: "Membrane" },
@@ -248,13 +249,13 @@ export function formatBackground(value: string): string {
   return value === DEFAULT_BACKGROUND ? "default" : value.toLowerCase();
 }
 
-/** Glow and trails (feature 051): a soft halo round the lines (percent) and a fading trace of the frames before (seconds), for Spirograph and Polychord. On by default (the user's choice). */
+/** Glow and trails (feature 051): a soft halo round the lines (percent) and a fading trace of the frames before (seconds), for Spirograph, Polychord and Polycurve. On by default (the user's choice). */
 export const GLOW_RANGE = { min: 0, max: 100, step: 5 } as const;
 export const DEFAULT_GLOW = 50;
 export const TRAIL_RANGE = { min: 0, max: 4, step: 0.1 } as const;
 export const DEFAULT_TRAIL = 1;
 /** The pictures that have the glow and the trail. */
-export const GLOW_TRAIL_TYPES: readonly string[] = ["polychord", "spirograph"];
+export const GLOW_TRAIL_TYPES: readonly string[] = ["polychord", "polycurve", "spirograph"];
 const glowMessage = `The glow must be a number from ${GLOW_RANGE.min} to ${GLOW_RANGE.max}.`;
 const trailMessage = `The trail length must be a number of seconds from ${TRAIL_RANGE.min} to ${TRAIL_RANGE.max}.`;
 
@@ -298,9 +299,9 @@ export function isRhythmType(imageType: string): boolean {
   return imageType === "rhythm-circles";
 }
 
-/** Whether the picture is Polychord (feature 042): the loudest notes of a frame as a rosette of links that bend by the circle of fifths; the beat sets the number of copies and the tempo the color. */
+/** Whether the picture is Polychord (feature 042): the loudest notes of a frame as a rosette of links that bend by the circle of fifths; the beat sets the number of copies and the tempo the color. Polycurve, the same figure with curved links, has the same settings and data, so it counts too. */
 export function isPolychordType(imageType: string): boolean {
-  return imageType === "polychord";
+  return imageType === "polychord" || imageType === "polycurve";
 }
 
 /** Whether the picture is Spirograph (feature 046): the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle. The beat sets the turns of the small circle and the radius of the big one. */
@@ -344,9 +345,9 @@ export function formatPolarNotes(value: number): string {
 export const EXTRA_NOTES_RANGE = { min: 1, max: 8, step: 1 } as const;
 export const DEFAULT_EXTRA_NOTES = 2;
 
-/** Whether the picture takes the n loudest notes of each frame and so has the Extra notes setting (feature 044): Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord, Spirograph, Ripples and Membrane (their steady waves, features 052 and 053; Rhythm Circles had it for the starts of its voted tempos until the fourth round of feature 047; they now come from the rise of the notes). */
+/** Whether the picture takes the n loudest notes of each frame and so has the Extra notes setting (feature 044): Decay, Decay Exp, Polar Chords, Chromatic Decay, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples and Membrane (their steady waves, features 052 and 053; Rhythm Circles had it for the starts of its voted tempos until the fourth round of feature 047; they now come from the rise of the notes). */
 export function usesHeldNotes(imageType: string): boolean {
-  return ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane"].includes(imageType);
+  return ["decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "polycurve", "spirograph", "ripples", "membrane"].includes(imageType);
 }
 
 /**
@@ -362,7 +363,7 @@ export function heldNotesCount(
   membraneSources: number = EXTRA_NOTES_RANGE.max,
 ): number {
   if (imageType === "polar-chords") return polarNotes;
-  if (imageType === "polychord") return polychordNotes;
+  if (isPolychordType(imageType)) return polychordNotes;
   if (imageType === "spirograph") return Math.min(spirographNotes, EXTRA_NOTES_RANGE.max);
   if (imageType === "ripples") return Math.min(ripplesSources, EXTRA_NOTES_RANGE.max);
   if (imageType === "membrane") return Math.min(membraneSources, EXTRA_NOTES_RANGE.max);

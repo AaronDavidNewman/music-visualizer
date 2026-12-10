@@ -52,7 +52,7 @@ export const GROUPS: readonly GroupDefinition[] = [
   // the same two settings for Decay (feature 027) and the pictures after it: the beat always charges them, so no checkbox (the id is from Concentric, feature 025, the first picture that had it)
   { id: "concentric-peaks", title: "Local peaks", controls: ["peak-distance"] },
   { id: "image-smoothing", title: "Image smoothing", controls: ["resolution", "interpolate", "gaussian"] },
-  // the glow and trail (feature 051) of Spirograph and Polychord: a group of its own, before Background
+  // the glow and trail (feature 051) of Spirograph, Polychord and Polycurve: a group of its own, before Background
   { id: "glow-trails", title: "Glow and trails", controls: ["glow", "trail"] },
   // the background color (feature 050) of every picture but Contour (whose colors fill the whole picture): a group of its own, last
   { id: "background", title: "Background", controls: ["background"] },
@@ -81,6 +81,7 @@ export function controlsIn(id: string): readonly string[] {
 export function groupsFor(imageType: string): string[] {
   const ids = ["analysis", "colormap", "image-type"];
   if (TYPE_GROUPS.includes(imageType)) ids.push(imageType);
+  else if (imageType === "polycurve") ids.push("polychord"); // Polycurve has Polychord's settings, in Polychord's group
   if (usesHeldNotes(imageType)) ids.push("held-notes");
   if (usesObjExport(imageType)) ids.push("obj-export");
   if (noteLayoutApplies(imageType)) ids.push("note-layout");

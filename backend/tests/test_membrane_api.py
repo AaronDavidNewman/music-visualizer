@@ -29,8 +29,8 @@ def served(client, job):
     return [client.get(job["frame_url_template"].replace("{index}", str(i))).content for i in range(job["frame_count"])]
 
 
-def test_it_is_the_twelfth_of_the_thirteen_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[11] == TYPE and len(IMAGE_TYPES) == 13  # Music Character (feature 054) came after it
+def test_it_is_the_thirteenth_of_the_fourteen_image_types_and_the_message_lists_them():
+    assert IMAGE_TYPES[12] == TYPE and len(IMAGE_TYPES) == 14  # Music Character (feature 054) came after it
     assert TYPE_MESSAGE.endswith("spirograph, ripples, membrane, music-character.")
 
 

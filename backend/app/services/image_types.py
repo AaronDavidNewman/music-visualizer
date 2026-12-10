@@ -19,7 +19,8 @@ rates of change of the three (``rhythm_circles.py``; the reading matches the sta
 three dimensions: one line for each frame across the 12 letters, the newest in front, each in the color of its place in
 the beat (``chromatic_wireframe.py``). ``polychord`` draws the loudest notes of each frame as a chain of tapering links
 that starts at the center and bends by the circle of fifths, repeated as copies turned 30 degrees (as many as the beat
-says), the whole picture turning, every link in one color taken from the current tempo (``polychord.py``). ``spirograph``
+says), the whole picture turning, every link in one color taken from the current tempo (``polychord.py``). ``polycurve`` is ``polychord`` with each link
+drawn as a smooth curve through the corners of the links (``polycurve.py``). ``spirograph``
 draws the loudest notes of the last few frames as spirograph curves, a circle rolling inside a circle, one curve for each
 note of each frame (their value and place in the pitch range set its size, loops and one of 13 colors), on black
 (``spirograph.py``). ``ripples`` (feature 052) draws the notes as wave sources on water, each at its letter's place on the circle of
@@ -32,7 +33,7 @@ bars for how tonal, percussive and rhythmic the music is at each moment, each co
 its end (strongly) (``music_character.py``). (Tiles,
 blended tiles, circles, circles paint and concentric, the first five kinds of picture, were removed in feature 040.)
 
-No data processing: this module only holds the names of the thirteen kinds of picture (``IMAGE_TYPES``), the default and
+No data processing: this module only holds the names of the fourteen kinds of picture (``IMAGE_TYPES``), the default and
 the check of a name; the map of how each kind is made from an uploaded file is the pipeline overview below.
 
 Pipeline overview:
@@ -86,10 +87,10 @@ Pipeline overview:
     DRAW     - the type's own stages (below) - ``Pictures`` ``(height, width, 3)`` for each frame, 400 rows by 600
                columns.
                Every type but the contour draws on a background: the colormap's middle color (decay, decay-exp,
-               chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, spirograph, music-character) or dark grey
+               chromatic-decay, polar-chords, rhythm-circles), black (chromatic-wireframe, polychord, polycurve, spirograph, music-character) or dark grey
                (energy-graphs); the Background setting (feature 050, ``background.background_color()``) replaces it with
                the picked color. The contour has no background (its colors fill the whole picture) and ignores it.
-               Polychord and spirograph (feature 051, `glow_trails.write_glow_frames()`) can lay each picture over the
+               Polychord, polycurve and spirograph (feature 051, `glow_trails.write_glow_frames()`) can lay each picture over the
                faded pictures before it (Trail length, seconds) and give the lines a soft halo (Glow, percent).
     SAVE     - each picture is written as ``frame_<index>.png`` (a few threads, ``frame_saving.SAVE_WORKERS``) and
                ``render.json`` records the frame rate; the job answers with the settings used and the address of the
@@ -198,6 +199,13 @@ Pipeline overview:
         5. ``polychord.write_polychord_frames()`` - ``polychord._frame()`` for each frame, with the pieces of every copy
            from ``polychord.figure_segments()`` (``LinkSegments`` ``(segments, 2, 2)``, ``LinkWidths``
            ``(segments,)``) in one ``LineCollection``: ``Pictures``.
+    polycurve - MEASURE: as polychord (BEAT and the tempo). Settings that apply: Polychord's (Number of notes, Copies (minimum),
+    Copies (maximum), Rotation), Extra notes (k), the background, Glow and Trail length.
+      DRAW: as polychord, steps 1 to 4; then
+        5. ``polycurve.write_polycurve_frames()`` - ``polychord.write_polychord_frames()`` with the pieces of every copy from
+           ``polycurve.curve_segments()``: the knots and control points of ``polycurve.knot_handles()`` (``KnotAngles``
+           ``(copies, links + 1)``, ``HandleLengths`` ``(links + 1,)``), each link a cubic Bezier curve cut into 12 pieces
+           (``LinkSegments`` ``(segments, 2, 2)``, ``LinkWidths`` ``(segments,)``), drawn by ``polychord._frame()``: ``Pictures``.
     spirograph - MEASURE: the beat (``local_peaks.measure_local_peaks()`` with ``frame_positions()``: ``BeatPositions`` ``(frames,)``),
     no tempo. Settings that apply: Number of notes (5 to 12), History length (5 to 12), History fade (0.4 to 0.85), Extra notes (k),
     Minimum distance (the peaks of the beat).
@@ -257,7 +265,7 @@ Pipeline overview:
            ``Pictures``.
 
     The types that take the n loudest notes (decay, decay-exp, polar-chords, chromatic-decay, chromatic-wireframe,
-    polychord, spirograph, ripples and membrane (the notes with a steady wave)) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
+    polychord, polycurve, spirograph, ripples and membrane (the notes with a steady wave)) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
     of the frame before keeps its place while it is among the loudest n + k and still sounds, k being the Extra notes setting
     (1 to n, at most 8; the job passes 2 when the request does not say). A louder note that is not held waits for a free place.
 
@@ -276,6 +284,7 @@ IMAGE_TYPES = (
     "rhythm-circles",
     "chromatic-wireframe",
     "polychord",
+    "polycurve",
     "spirograph",
     "ripples",
     "membrane",

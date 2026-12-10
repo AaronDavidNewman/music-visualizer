@@ -629,15 +629,29 @@ FigureColors = npt.NDArray[np.uint8]
 #   Shape: ``(segments, 2, 2)``: one entry for each piece; its two end points; the x and y of each point.
 #   Meaning: positions in pixels from the left and from the top of the picture; the pieces of every copy of the figure,
 #            copy 0 first, each link cut into the same number of consecutive pieces.
-#   Made by: ``polychord.figure_segments``.
+#   Made by: ``polychord.figure_segments`` and ``polycurve.curve_segments`` (each curve cut into 12 pieces).
 LinkSegments = npt.NDArray[np.float64]
 
 # LinkWidths: how wide each piece of line of a picture is.
 #   Shape: ``(segments,)``: one entry for each piece of ``LinkSegments``.
 #   Meaning: the width in pixels of the piece, at least 1; it falls along the figure from the center outward, so a link
 #            ends as wide as the next one starts.
-#   Made by: ``polychord.figure_segments``.
+#   Made by: ``polychord.figure_segments`` and ``polycurve.curve_segments``.
 LinkWidths = npt.NDArray[np.float64]
+
+# KnotAngles: the direction of Polycurve's curve where it passes each knot (the center, each corner of the links, the far end).
+#   Shape: ``(copies, links + 1)``: one row for each copy of the figure; one column for each knot, the center first.
+#   Meaning: degrees clockwise from straight up, not wrapped: the first link's angle at the center, the last link's at the
+#            far end, and between them the average of the angles of the link that arrives and the link that leaves.
+#   Made by: ``polycurve.knot_handles``.
+KnotAngles = npt.NDArray[np.float64]
+
+# HandleLengths: how far Polycurve's control points are from each knot.
+#   Shape: ``(links + 1,)``: one entry for each knot, the center first.
+#   Meaning: pixels before the squeeze: half the distance between the knot's two control points, which is
+#            ``CONTROL_FACTOR`` times the width of the figure at the knot.
+#   Made by: ``polycurve.knot_handles``.
+HandleLengths = npt.NDArray[np.float64]
 
 # --- Spirograph (feature 046) -----------------------------------------------------------------------------------------
 

@@ -556,7 +556,7 @@ describe("the Background help (feature 050)", () => {
     for (const text of [
       "Default background keeps each picture's own",
       "the middle color of the colormap for Decay, Decay Exp, Chromatic Decay, Polar Chords and Rhythm Circles",
-      "black for Chromatic Wireframe, Polychord and Spirograph",
+      "black for Chromatic Wireframe, Polychord, Polycurve and Spirograph",
       "dark grey for Energy graphs",
       "# and six hex digits (such as #1a2b3c)",
       "Only the background changes",
@@ -573,10 +573,10 @@ import { glowHelp, trailHelp } from "./help";
 
 describe("the Glow and Trail length help (feature 051)", () => {
   it("names the two pictures, the default, what 0 does and that the lines keep their colors", () => {
-    for (const text of ["0 to 100 percent (default 50)", "Only used by Spirograph and Polychord", "halo of its own color", "keep their colors", "0 turns it off", "old flat ones"]) {
+    for (const text of ["0 to 100 percent (default 50)", "Only used by Spirograph, Polychord and Polycurve", "halo of its own color", "keep their colors", "0 turns it off", "old flat ones"]) {
       expect(glowHelp).toContain(text);
     }
-    for (const text of ["0 to 4 seconds (default 1)", "Only used by Spirograph and Polychord", "fades into the background", "whatever the frame rate", "0 turns it off"]) {
+    for (const text of ["0 to 4 seconds (default 1)", "Only used by Spirograph, Polychord and Polycurve", "fades into the background", "whatever the frame rate", "0 turns it off"]) {
       expect(trailHelp).toContain(text);
     }
   });

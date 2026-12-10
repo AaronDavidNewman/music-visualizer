@@ -21,7 +21,7 @@ Order of operations:
        ``NoteStrengths`` ``(windows, 88)``.
     6. Measure, only for the image types that use it (Spirograph, feature 046, uses the beat only: the turns and the
        radius of its curves follow the place in the local energy peak) - ``local_peaks.measure_local_peaks()`` with ``frame_positions()``
-       (the beat: ``BeatPositions`` ``(frames,)``), for Polychord also ``polychord.frame_tempos()`` (``FrameTempos``
+       (the beat: ``BeatPositions`` ``(frames,)``), for Polychord and Polycurve also ``polychord.frame_tempos()`` (``FrameTempos``
        ``(frames,)``, from the same measurement). Rhythm Circles (feature 047) calls
        ``rhythm_circles.rhythm_angles()`` (``CircleAngles`` ``(frames, 6)``) with the local peaks, the 60 ms windows of step 5 and the two channels of step 2 (the rhythm
        is read from the windows and the waveform, not from the frames, so it does not depend on the frame rate: ``rhythm_templates``, feature 055); Extra notes plays no
@@ -732,7 +732,7 @@ def create_job(
         # color) from one measurement of the local peaks
         beat = None
         polychord = None
-        if image_type_value == "polychord":
+        if image_type_value in ("polychord", "polycurve"):
             peaks = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE)
             beat = peaks.frame_positions(fps, frames)
             polychord = PolychordData(frame_tempos(peaks, fps, frames), fps)
@@ -777,7 +777,7 @@ def create_job(
             export_obj=export_obj_value,
             background=background_color(background_value),  # None (each type's own) or the picked color; the contour ignores it
             frame_rate=fps,
-            glow_trails=GlowTrails(glow_value, trail_value),  # used by polychord and spirograph only
+            glow_trails=GlowTrails(glow_value, trail_value),  # used by polychord, polycurve and spirograph only
             # Ripples (feature 052): the starts of the notes, from the 60 ms windows and the waveform (MEASURE: STARTS), and its two settings
             ripples=ripple_starts(result.frames, left, right, file_rate) if image_type_value == "ripples" else None,
             ripples_settings=ripples_settings_value,

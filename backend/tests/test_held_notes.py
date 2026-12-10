@@ -339,8 +339,9 @@ def test_membrane_takes_the_smaller_of_its_sources_and_8_as_the_most_k_can_be():
     assert notes_of("ripples", 5, 6, 12, 6, 1) == 6  # the Membrane sources change no other type
 
 
-def test_the_types_that_take_the_n_loudest_notes_are_nine_and_include_spirograph_ripples_and_membrane_but_not_rhythm_circles():
-    assert len(HELD_NOTES_TYPES) == 9
+def test_the_types_that_take_the_n_loudest_notes_are_ten_and_include_polycurve_spirograph_ripples_and_membrane_but_not_rhythm_circles():
+    assert len(HELD_NOTES_TYPES) == 10
+    assert "polycurve" in HELD_NOTES_TYPES and notes_of("polycurve", 7, 6) == 6  # Polychord's Number of notes
     assert "spirograph" in HELD_NOTES_TYPES and "ripples" in HELD_NOTES_TYPES and "membrane" in HELD_NOTES_TYPES
     assert "rhythm-circles" not in HELD_NOTES_TYPES  # its starts come from the rise of the notes since the fourth round of feature 047, not from the loudest notes
 

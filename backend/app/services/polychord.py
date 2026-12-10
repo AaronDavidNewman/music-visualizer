@@ -55,6 +55,7 @@ Order of operations:
 
 import math
 import numbers
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -544,6 +545,7 @@ def write_polychord_frames(
     extra_notes: int = 0,
     background: BackgroundColor = None,
     glow_trails: GlowTrails = NO_GLOW_TRAILS,
+    segments_of: Callable[..., tuple[LinkSegments, LinkWidths]] | None = None,
 ) -> None:
     """Save one PNG of ``width`` x ``height`` pixels per frame as ``frame_000000.png`` and up.
 
@@ -567,6 +569,9 @@ def write_polychord_frames(
 
     ``glow_trails`` (feature 051; the default, both 0, is the old picture) adds a halo and a fading trail, timed by
     ``frame_rate`` (``glow_trails.write_glow_frames``).
+
+    ``segments_of`` makes the pieces of one frame from the same arguments as ``figure_segments()`` (``None``, the default, is
+    ``figure_segments()``: straight links); Polycurve passes ``polycurve.curve_segments()``.
     """
     settings = check_polychord_settings(settings)
     glow_trails = check_glow_trails(glow_trails)
@@ -590,10 +595,11 @@ def write_polychord_frames(
     copies = copy_counts(checked_beat, settings.min_copies, settings.max_copies, frames)
     angles = start_angles(settings.rotation, frame_rate, frames)
     face = background_or(background, BACKGROUND_COLOR)
+    shape = figure_segments if segments_of is None else segments_of
     directory.mkdir(parents=True, exist_ok=True)
 
     def draw(index: int, transparent: bool) -> Pictures | LineLayer:
-        segments, widths = figure_segments(turns[index], letters[index], float(angles[index]), int(copies[index]), width, height, settings.notes)
+        segments, widths = shape(turns[index], letters[index], float(angles[index]), int(copies[index]), width, height, settings.notes)
         return _frame(segments, widths, colors[index], width, height, face, transparent)
 
     write_glow_frames(lambda index: draw(index, False), lambda index: draw(index, True), frames, directory, face, glow_trails, frame_rate, SAVE_WORKERS)

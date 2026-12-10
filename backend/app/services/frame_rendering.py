@@ -72,6 +72,7 @@ from .decay_exp import circle_points as decay_exp_points
 from .energy_graphs import write_energy_frames
 from .recent_notes import RecentNoteData
 from .polychord import DEFAULT_POLYCHORD_SETTINGS, PolychordData, PolychordSettings, check_polychord_settings, write_polychord_frames
+from .polycurve import write_polycurve_frames
 from .rhythm_circles import RhythmData, write_rhythm_frames
 from .spirograph import DEFAULT_SPIROGRAPH_SETTINGS, SpirographSettings, check_spirograph_settings, write_spirograph_frames
 from .ripples import DEFAULT_RIPPLES_SETTINGS, RipplesSettings, RippleStarts, check_ripples_settings, write_ripples_frames
@@ -201,7 +202,7 @@ def _check_extra_notes(
     """The Extra notes setting k for ``write_frames``: 0 (off) or a whole number from 1 to the number of notes of the picture.
 
     The number of notes n is 5 for ``decay``, ``decay-exp``, ``chromatic-decay`` and ``chromatic-wireframe``, ``polar_notes`` for ``polar-chords``, the notes of
-    ``polychord_settings`` for ``polychord``, the smaller of the notes of ``spirograph_settings`` and 8 for ``spirograph`` and the smaller of the sources of
+    ``polychord_settings`` for ``polychord`` and ``polycurve``, the smaller of the notes of ``spirograph_settings`` and 8 for ``spirograph`` and the smaller of the sources of
     ``ripples_settings`` and 8 for ``ripples``, the smaller of the sources of ``membrane_settings`` and 8 for ``membrane``; a picture that does not take the n loudest notes accepts 0 to 8 and ignores it.
 
     Returns:
@@ -266,7 +267,7 @@ def write_frames(
     note below it is 0 in that frame (``hidden_below``), whatever the colormap is.
 
     ``image_type`` is ``contour`` (the default, see below), ``decay``, ``decay-exp``, ``polar-chords``,
-    ``energy-graphs``, ``chromatic-decay``, ``rhythm-circles``, ``chromatic-wireframe``, ``polychord``, ``spirograph``,
+    ``energy-graphs``, ``chromatic-decay``, ``rhythm-circles``, ``chromatic-wireframe``, ``polychord``, ``polycurve``, ``spirograph``,
     ``ripples`` or ``membrane`` (see ``image_types``).
 
     ``image_type="ripples"`` (feature 052) draws the notes as wave sources on lit water (see ``ripples``): the held loudest
@@ -316,15 +317,15 @@ def write_frames(
     ``background`` (feature 050; ``None``, the default, or one color as (red, green, blue) from 0 to 255) replaces the
     background of every image type but ``contour``, which has none (its colors fill the whole picture) and ignores it:
     the colormap's middle color of ``decay``, ``decay-exp``, ``chromatic-decay``, ``polar-chords`` and ``rhythm-circles``,
-    the black of ``chromatic-wireframe``, ``polychord`` and ``spirograph`` and the dark grey of ``energy-graphs``.
+    the black of ``chromatic-wireframe``, ``polychord``, ``polycurve`` and ``spirograph`` and the dark grey of ``energy-graphs``.
 
     ``glow_trails`` (feature 051; a ``glow_trails.GlowTrails``, by default both 0, the old picture) gives the lines of
-    ``polychord`` and ``spirograph`` a soft halo and a fading trail; the other image types ignore it. ``frame_rate``
+    ``polychord``, ``polycurve`` and ``spirograph`` a soft halo and a fading trail; the other image types ignore it. ``frame_rate``
     (frames a second) times the trail of ``spirograph`` (``polychord`` has its own in ``polychord``) and is needed for one.
 
     ``beat`` (feature 024; ``None`` or one number from 0 to 1 for each frame, the frame's place in the local energy
     peak, see ``local_peaks``) is used by ``contour`` (its beat wave, see ``wave_count``), ``decay``, ``decay-exp``,
-    ``polar-chords``, ``chromatic-decay``, ``chromatic-wireframe``, ``polychord`` and ``spirograph``. The other image types ignore it.
+    ``polar-chords``, ``chromatic-decay``, ``chromatic-wireframe``, ``polychord``, ``polycurve`` and ``spirograph``. The other image types ignore it.
 
     ``note_layout`` (``"rows"``, the default, or ``"spiral"``, see ``note_layout``) says which note is drawn in which
     cell of the 12 x 7 grid for ``decay``, ``decay-exp`` and ``polar-chords``; the other image types check it and ignore
@@ -377,6 +378,9 @@ def write_frames(
     ``polychord``). The number of copies follows ``beat`` (the minimum for every frame without one) and every link of a
     frame has one color from its tempo. The colormap and ``beat`` apply; the threshold, ``note_layout``,
     ``decay_amounts`` and every other setting are checked and ignored.
+
+    ``image_type="polycurve"`` is ``polychord`` with every link drawn as a smooth curve through the corners of the links (see
+    ``polycurve``): the same ``polychord`` data (required) and ``polychord_settings``, and the same settings apply.
 
     ``image_type="spirograph"`` draws, for each of the ``spirograph_settings.notes`` loudest notes of each of the last
     ``spirograph_settings.history`` frames (the frame's own the newest), one spirograph curve, a circle rolling inside a
@@ -497,6 +501,14 @@ def write_frames(
         if polychord.tempos.shape != (len(frames),):
             raise ValueError(f"The polychord data has {polychord.tempos.size} tempos but {len(frames)} frames were given.")
         write_polychord_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, background, glow_trails)
+        return
+    # the same figure with every link a smooth curve through the corners (the same data and settings as polychord)
+    if image_type == "polycurve":
+        if polychord is None:
+            raise ValueError("Polycurve needs the polychord data.")
+        if polychord.tempos.shape != (len(frames),):
+            raise ValueError(f"The polychord data has {polychord.tempos.size} tempos but {len(frames)} frames were given.")
+        write_polycurve_frames(frames, beat, polychord.tempos, polychord_settings, polychord.frame_rate, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, extra_notes, background, glow_trails)
         return
     # the spirograph curves of the loudest notes of the last frames, from the note values and the beat (the rest of the settings
     # above are checked and not used; there is no tempo or other measurement)

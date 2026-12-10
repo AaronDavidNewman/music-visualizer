@@ -34,7 +34,7 @@ MIN_EXTRA_NOTES = 1  # the least k the user can choose
 MAX_EXTRA_NOTES = 8  # the most: the largest n of Polar Chords and Polychord (up to 8 notes); Spirograph takes up to 12 notes but its k also stops at 8 (feature 046)
 DEFAULT_EXTRA_NOTES = 2  # k when a job does not say
 LOUDEST_COUNT = 5  # n for the pictures that always take the five loudest notes (Decay, Decay Exp, Chromatic Decay, Chromatic Wireframe)
-HELD_NOTES_TYPES = ("decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane")  # the image types that take the n loudest notes (Rhythm Circles did, for its starts, until the fourth round of feature 047)
+HELD_NOTES_TYPES = ("decay", "decay-exp", "polar-chords", "chromatic-decay", "chromatic-wireframe", "polychord", "polycurve", "spirograph", "ripples", "membrane")  # the image types that take the n loudest notes (Rhythm Circles did, for its starts, until the fourth round of feature 047)
 
 
 def notes_of(
@@ -42,7 +42,7 @@ def notes_of(
     membrane_sources: int = MAX_EXTRA_NOTES,
 ) -> int:
     """The number of notes n of a picture, which is the largest value of k that the picture accepts: ``LOUDEST_COUNT`` for Decay, Decay Exp, Chromatic Decay and Chromatic Wireframe,
-    ``polar_notes`` for Polar Chords, ``polychord_notes`` for Polychord, the smaller of ``spirograph_notes`` (5 to 12) and ``MAX_EXTRA_NOTES`` for Spirograph (k stops at 8 even for
+    ``polar_notes`` for Polar Chords, ``polychord_notes`` for Polychord and Polycurve, the smaller of ``spirograph_notes`` (5 to 12) and ``MAX_EXTRA_NOTES`` for Spirograph (k stops at 8 even for
     12 notes), the smaller of ``ripples_sources`` (1 to 12) and ``MAX_EXTRA_NOTES`` for Ripples (feature 052), the smaller of ``membrane_sources`` and ``MAX_EXTRA_NOTES`` for Membrane (feature 053), and ``MAX_EXTRA_NOTES`` for a picture that does not take the n loudest notes (Contour, Energy Graphs, Rhythm Circles: the widest value its Extra notes can have).
 
     Returns:
@@ -50,7 +50,7 @@ def notes_of(
     """
     if image_type == "polar-chords":
         return polar_notes
-    if image_type == "polychord":
+    if image_type in ("polychord", "polycurve"):
         return polychord_notes
     if image_type == "spirograph":
         return min(spirograph_notes, MAX_EXTRA_NOTES)
