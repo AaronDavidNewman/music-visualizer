@@ -63,8 +63,8 @@ def spying(monkeypatch):
 
 
 def test_it_is_the_last_of_the_eight_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[7] == TYPE and len(IMAGE_TYPES) == 14
-    assert TYPE_MESSAGE.endswith("chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character.")
+    assert IMAGE_TYPES[7] == TYPE and len(IMAGE_TYPES) == 15
+    assert TYPE_MESSAGE.endswith("chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.")
 
 
 def test_the_chromatic_types_are_exactly_the_two_that_share_the_points_and_the_settings():

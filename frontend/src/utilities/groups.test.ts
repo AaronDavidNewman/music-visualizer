@@ -25,6 +25,7 @@ const EXPECTED: Record<string, string[]> = {
   ripples: [...COMMON_TOP, "ripples-sources", "ripples-lifetime", "extra-notes"], // feature 052: no beat, no background (the water fills the picture), no glow
   membrane: [...COMMON_TOP, "membrane-sources", "membrane-lifetime", "membrane-spread", "extra-notes"], // feature 053: as Ripples, with the Spread
   "music-character": [...COMMON_TOP, "music-character-response", ...BACKGROUND], // feature 054: the Response time; no held notes, no beat
+  sandbox: [...COMMON_TOP, ...BACKGROUND], // a place to try out graphs: no settings of its own
 };
 
 describe("the groups", () => {
@@ -69,7 +70,7 @@ describe("the groups shown for each image type", () => {
   it.each(TYPES)("are, for %s, in this order: the top group, Colormap, Image type, the type's group, Image smoothing", (type) => {
     const want = ["analysis", "colormap", "image-type"];
     if (type === "polycurve") want.push("polychord"); // Polycurve has Polychord's settings, in Polychord's group
-    else if (type !== "rhythm-circles") want.push(type); // every type has a group of its own (Energy graphs since feature 048), except Rhythm Circles since feature 055 removed its Vote limit
+    else if (type !== "rhythm-circles" && type !== "sandbox") want.push(type); // every type has a group of its own (Energy graphs since feature 048), except Rhythm Circles since feature 055 removed its Vote limit
     if (SEVEN.includes(type)) want.push("held-notes"); // feature 044: the seven pictures that take the n loudest notes
     if (type === "contour" || type === "chromatic-wireframe") want.push("obj-export"); // feature 045: the two pictures with the 3D export
     if (type === "decay" || type === "decay-exp" || type === "polar-chords") want.push("note-layout");

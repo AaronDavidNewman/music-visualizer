@@ -95,9 +95,9 @@ describe("the settings removed by feature 043 (window spacing, smoothing, smooth
 });
 
 describe("the image type controls", () => {
-  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane and Music Character in a dropdown that starts at Contour, with a label and an info button", async () => {
+  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane, Music Character and Sandbox in a dropdown that starts at Contour, with a label and an info button", async () => {
     const html = await render();
-    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Polycurve", "Spirograph", "Ripples", "Membrane", "Music Character"]);
+    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Polycurve", "Spirograph", "Ripples", "Membrane", "Music Character", "Sandbox"]);
     const select = html.match(new RegExp(`<select id="image-type"[^>]*>([^]*?)</select>`));
     expect(select![1]).toMatch(/<option value="contour"[^>]*selected/);
     for (const removed of ["tiles", "blended", "circles", "circles_paint", "concentric"]) expect(select![1]).not.toContain(`<option value="${removed}"`);

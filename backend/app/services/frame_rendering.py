@@ -44,6 +44,7 @@ Order of operations:
            frame rate (``ripples.write_ripples_frames()``, on the graphics card when it can); ``membrane``: the same starts with
            the three Membrane settings (``membrane.write_membrane_frames()``); ``music-character``: draw from the levels the job
            measured (``music_character``, which must have one row for each frame; ``music_character.write_music_character_frames()``);
+           ``sandbox``: the note values and everything in ``sandbox`` (``sandbox.write_frames_sandbox()``, not implemented);
          * ``contour``: keep the 84 drawn notes and spread the ``note_count`` loudest over them
            (``note_selection.spread_notes()``) - make the grid finer (``resolution.interpolate_grid()``) - hide the
            faint values (``hidden_below()``) - draw the drawn frames (``contour.write_contour_frames()``) - blur them
@@ -78,6 +79,7 @@ from .spirograph import DEFAULT_SPIROGRAPH_SETTINGS, SpirographSettings, check_s
 from .ripples import DEFAULT_RIPPLES_SETTINGS, RipplesSettings, RippleStarts, check_ripples_settings, write_ripples_frames
 from .membrane import DEFAULT_MEMBRANE_SETTINGS, MembraneSettings, check_membrane_settings, write_membrane_frames
 from .music_character import MusicCharacterData, write_music_character_frames
+from .sandbox import SandboxData, write_frames_sandbox
 from .polar_chords import DEFAULT_POLAR_NOTES, check_polar_notes, polar_bars, write_polar_frames
 from .held_notes import check_extra_notes, notes_of
 from .contour import write_contour_frames
@@ -257,6 +259,7 @@ def write_frames(
     membrane: RippleStarts | None = None,
     membrane_settings: MembraneSettings = DEFAULT_MEMBRANE_SETTINGS,
     music_character: MusicCharacterData | None = None,
+    sandbox: SandboxData | None = None,
 ) -> None:
     """Save one PNG per row of ``frames`` (averaged note values) as ``frame_000000.png`` and up.
 
@@ -268,7 +271,7 @@ def write_frames(
 
     ``image_type`` is ``contour`` (the default, see below), ``decay``, ``decay-exp``, ``polar-chords``,
     ``energy-graphs``, ``chromatic-decay``, ``rhythm-circles``, ``chromatic-wireframe``, ``polychord``, ``polycurve``, ``spirograph``,
-    ``ripples`` or ``membrane`` (see ``image_types``).
+    ``ripples``, ``membrane``, ``music-character`` or ``sandbox`` (see ``image_types``).
 
     ``image_type="ripples"`` (feature 052) draws the notes as wave sources on lit water (see ``ripples``): the held loudest
     ``ripples_settings.sources`` notes of each frame keep a steady wave, each note start in ``ripples`` (a ``ripples.RippleStarts``
@@ -286,6 +289,11 @@ def write_frames(
     by the colormap at its level (see ``music_character``), from ``music_character`` (a ``music_character.MusicCharacterData``, made by
     the job with the Response time; required for this type, with one row for each frame) on the background; every other setting is
     checked and ignored.
+
+    ``image_type="sandbox"`` hands the note values and ``sandbox`` (a ``sandbox.SandboxData``: the recent-note data, the local
+    peaks, the beat and the Rhythm Circles angles, made by the job; required for this type, with one row for each frame) to
+    ``sandbox.write_frames_sandbox()``, a place to try out graphs (not implemented: the plain background). The colormap and the
+    background apply; every other setting is checked and ignored.
 
     ``image_type="contour"`` draws the grid of values (the 84 drawn notes, or the finer interpolated grid; the values
     the threshold hides are 0) as a filled contour map in the ``colormap``, with matplotlib (see ``contour``): the
@@ -540,6 +548,14 @@ def write_frames(
         if music_character.frame_count != len(frames):
             raise ValueError(f"The Music Character levels have {music_character.frame_count} frames but {len(frames)} were given.")
         write_music_character_frames(music_character, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
+        return
+    # the sandbox: everything measured, drawn by its own loop (the rest of the settings above are checked and not used)
+    if image_type == "sandbox":
+        if sandbox is None:
+            raise ValueError("The sandbox needs the sandbox data.")
+        if sandbox.frame_count != len(frames):
+            raise ValueError(f"The sandbox data has {sandbox.frame_count} frames but {len(frames)} were given.")
+        write_frames_sandbox(frames, sandbox, colormap, directory, IMAGE_WIDTH, IMAGE_HEIGHT, background)
         return
     # six notched rings turned by ``rhythm`` (the rest of the settings above are checked and not used)
     if image_type == "rhythm-circles":

@@ -30,10 +30,12 @@ interfere and fade, and the water is colored by the colormap and lit from the up
 start sends out a widening train of crests (long crests ahead, fine ones behind), and every wave reflects upside down off the edges
 of the picture, which is the whole drumhead (``membrane.py``, ``membrane_gpu.py``). ``music-character`` (feature 054) is three
 bars for how tonal, percussive and rhythmic the music is at each moment, each colored by the colormap from its start (not at all) to
-its end (strongly) (``music_character.py``). (Tiles,
+its end (strongly) (``music_character.py``). ``sandbox`` is a place to try out graphs: it is handed the note values, the
+recent-note data, the local peaks, the beat and the Rhythm Circles angles, and draws only the background until its
+``draw_frame()`` is filled in (``sandbox.py``); nothing else depends on it. (Tiles,
 blended tiles, circles, circles paint and concentric, the first five kinds of picture, were removed in feature 040.)
 
-No data processing: this module only holds the names of the fourteen kinds of picture (``IMAGE_TYPES``), the default and
+No data processing: this module only holds the names of the fifteen kinds of picture (``IMAGE_TYPES``), the default and
 the check of a name; the map of how each kind is made from an uploaded file is the pipeline overview below.
 
 Pipeline overview:
@@ -78,6 +80,8 @@ Pipeline overview:
                  percussive bursts of a short-time spectrum of the two channels, and the fit of ``rhythm_templates.rhythm_reading()``,
                  feature 055) - a ``MusicCharacterData``: ``CharacterLevels`` ``(frames, 3)``. Needs the ANALYZE windows, the two
                  channels and the Response time. Music Character.
+               * ALL (sandbox): the local peaks once (``local_peaks.measure_local_peaks()``), then BEAT and RHYTHM from them
+                 and ENERGY - a ``sandbox.SandboxData``.
     AVERAGE  - ``frame_rendering.average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the windows each
                frame owns (the windows that start in its period; the latest earlier window when none does). This is
                the only smoothing of the note data: the frame rate decides how many windows each frame averages, and
@@ -263,6 +267,10 @@ Pipeline overview:
         5. ``music_character.write_music_character_frames()`` - the background and the labels once, then
            ``music_character.draw_bars()`` for each frame: three bars in the colormap's colors of Tonal, Percussive and Rhythmic:
            ``Pictures``.
+    sandbox - MEASURE: ALL (the local peaks, BEAT, RHYTHM and ENERGY). Settings that apply: the colormap, the background; the
+    Minimum distance, the Decay half-life and the Key half-life shape the data but are not shown on the page for it.
+      DRAW: ``sandbox.write_frames_sandbox()`` - the colormap table and the background once, then ``sandbox.draw_frame()`` for each
+            frame, one at a time (not implemented: the plain background): ``Pictures``.
 
     The types that take the n loudest notes (decay, decay-exp, polar-chords, chromatic-decay, chromatic-wireframe,
     polychord, polycurve, spirograph, ripples and membrane (the notes with a steady wave)) choose them with ``held_notes.hold_loudest()`` (feature 044): a note that was among the n loudest
@@ -289,6 +297,7 @@ IMAGE_TYPES = (
     "ripples",
     "membrane",
     "music-character",
+    "sandbox",
 )
 DEFAULT_IMAGE_TYPE = "contour"
 

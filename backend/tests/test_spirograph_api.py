@@ -55,8 +55,8 @@ def spying(monkeypatch):
 
 
 def test_it_is_the_tenth_of_the_eleven_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[10] == TYPE and len(IMAGE_TYPES) == 14
-    assert TYPE_MESSAGE.endswith("chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character.")
+    assert IMAGE_TYPES[10] == TYPE and len(IMAGE_TYPES) == 15
+    assert TYPE_MESSAGE.endswith("chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.")
 
 
 @pytest.mark.parametrize("name", ["Spirograph", "spiro", "spirograph ", "SPIROGRAPH", "spiro-graph", ""])

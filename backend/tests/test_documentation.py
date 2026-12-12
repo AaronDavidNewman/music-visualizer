@@ -47,6 +47,7 @@ PROCESSING_MODULES = {
     "services/polar_chords.py",
     "services/polychord.py",
     "services/polycurve.py",
+    "services/sandbox.py",
     "services/resolution.py",
     "services/rhythm_circles.py",
     "services/spirograph.py",

@@ -108,6 +108,7 @@ from ..services.background import BACKGROUND_MESSAGE, DEFAULT_BACKGROUND, backgr
 from ..services.glow_trails import DEFAULT_GLOW, DEFAULT_TRAIL, GLOW_MESSAGE, TRAIL_MESSAGE, GlowTrails, check_glow, check_trail
 from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
+from ..services.sandbox import SandboxData
 from ..services.spirograph import (
     DEFAULT_FADE as DEFAULT_SPIROGRAPH_FADE,
     DEFAULT_HISTORY as DEFAULT_SPIROGRAPH_HISTORY,
@@ -748,6 +749,18 @@ def create_job(
         if image_type_value == "rhythm-circles":
             peaks = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE)
             rhythm = rhythm_angles(peaks, fps, frames, result.frames, left, right)  # the reading comes from the 60 ms windows and the waveform, not the frames
+        # the sandbox gets everything: the local peaks (one measurement), the beat and the Rhythm Circles angles from them, and the
+        # recent-note data of Energy graphs (with the two half-lives of the request)
+        sandbox = None
+        if image_type_value == "sandbox":
+            peaks = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE)
+            sandbox = SandboxData(
+                energy=recent_note_data(result.frames, left, right, file_rate, fps, frames, half_life_value, key_half_life_value),
+                peaks=peaks,
+                beat=peaks.frame_positions(fps, frames),
+                rhythm=rhythm_angles(peaks, fps, frames, result.frames, left, right),
+                frame_rate=fps,
+            )
         # write_frames draws the frames (the averaged note values) as the chosen image type; for the contour, a resolution
         # above 1 first interpolates the grid of note values to a finer one, a number of notes below 84 first builds the picture from the notes with the most
         # energy in the file only, and an interpolate value above 1 draws only every n-th frame and makes the others
@@ -790,6 +803,7 @@ def create_job(
                 if image_type_value == "music-character"
                 else None
             ),
+            sandbox=sandbox,  # the sandbox: everything measured above
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")

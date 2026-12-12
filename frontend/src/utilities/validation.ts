@@ -61,7 +61,8 @@ export function formatThresholdSummary(value: number): string {
  * counterclockwise as bars of a polar bar graph), Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe and Polychord (feature 042: the loudest notes as a rosette
  * of links that bend by the circle of fifths), Polycurve (Polychord with each link a smooth curve through the corners), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
  * (feature 052: the notes as wave sources on lit water, drawn on the graphics card) and Membrane (feature 053: the same sources on a struck drumhead whose
- * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is).
+ * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is), and Sandbox (a place to try out
+ * graphs in the backend's sandbox.py: it is handed every measurement and draws only the background until it is filled in).
  * (Tiles, Blended tiles, Circles, Circles paint and Concentric were removed in feature 040.)
  */
 export const IMAGE_TYPES = [
@@ -79,6 +80,7 @@ export const IMAGE_TYPES = [
   { value: "ripples", label: "Ripples" },
   { value: "membrane", label: "Membrane" },
   { value: "music-character", label: "Music Character" },
+  { value: "sandbox", label: "Sandbox" },
 ] as const;
 export const DEFAULT_IMAGE_TYPE = "contour";
 
