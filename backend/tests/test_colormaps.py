@@ -1,9 +1,11 @@
 """The colormaps: ``app/services/colormaps.py``.
 
 Nothing here names a colormap: the list can be changed by hand, and every test uses ``COLORMAPS`` and ``DEFAULT_COLORMAP``
-(see ``colormap_names.py``). A name only has to be a valid matplotlib colormap and be the same in the frontend.
+(see ``colormap_names.py``). A name only has to be a valid colormap (matplotlib's own, or one of the ``colormaps``
+package) and be the same in the frontend, whose color bars must be the colors of the table.
 """
 
+import importlib
 import re
 from pathlib import Path
 
@@ -14,20 +16,27 @@ from app.services.colormaps import (
     COLORMAP_STEPS,
     COLORMAPS,
     DEFAULT_COLORMAP,
+    MATPLOTLIB_COLORMAPS,
+    PACKAGE_COLORMAPS,
     check_colormap,
     lookup_table,
+    matplotlib_colormap,
 )
 
 from .colormap_names import INVALID, MESSAGE, distinct_rows
 
 FRONTEND_VALIDATION = Path(__file__).resolve().parents[2] / "frontend" / "src" / "utilities" / "validation.ts"
+FRONTEND_BARS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "utilities" / "colormapBars.ts"
+REQUIREMENTS = Path(__file__).resolve().parents[1] / "requirements.txt"
 
 
 def matplotlib_table(name):
-    """Matplotlib's own 8-bit table by a second route: sampling the scale at 256 evenly spaced positions."""
+    """The 8-bit table by a second route: the colormap straight from matplotlib's registry or the ``colormaps`` package,
+    sampled at 256 evenly spaced positions."""
     from matplotlib import colormaps
 
-    return colormaps[name](np.linspace(0, 1, 256), bytes=True)[:, :3]
+    colormap = getattr(importlib.import_module("colormaps"), name) if name in PACKAGE_COLORMAPS else colormaps[name]
+    return colormap(np.linspace(0, 1, 256), bytes=True)[:, :3]
 
 
 # --- the list itself ----------------------------------------------------------------------------------------------------
@@ -41,11 +50,29 @@ def test_the_list_is_a_set_of_distinct_names_with_a_default():
     assert COLORMAP_STEPS == 256
 
 
-@pytest.mark.parametrize("name", COLORMAPS)
-def test_every_offered_name_is_a_valid_matplotlib_colormap(name):
+@pytest.mark.parametrize("name", MATPLOTLIB_COLORMAPS)
+def test_every_name_of_matplotlib_is_a_valid_matplotlib_colormap(name):
     from matplotlib import colormaps
 
     assert name in colormaps, f"{name!r} is not a matplotlib colormap (matplotlib's names are case-sensitive)"
+
+
+@pytest.mark.parametrize("name", PACKAGE_COLORMAPS)
+def test_every_name_of_the_package_is_a_colormap_of_the_colormaps_package(name):
+    from matplotlib.colors import Colormap
+
+    assert isinstance(getattr(importlib.import_module("colormaps"), name), Colormap)
+
+
+def test_the_offered_names_are_the_two_lists_without_overlap_and_the_package_is_a_requirement():
+    assert COLORMAPS == MATPLOTLIB_COLORMAPS + PACKAGE_COLORMAPS
+    assert not set(MATPLOTLIB_COLORMAPS) & set(PACKAGE_COLORMAPS)
+    assert re.search(r"^colormaps\b", REQUIREMENTS.read_text(encoding="utf-8"), re.M)
+
+
+@pytest.mark.parametrize("name", COLORMAPS)
+def test_the_colormap_object_is_the_one_the_table_is_made_from(name):
+    assert (matplotlib_colormap(name)(np.linspace(0, 1, 256), bytes=True)[:, :3] == lookup_table(name)).all()
 
 
 def frontend_source():
@@ -60,6 +87,24 @@ def frontend_names():
 
 def test_the_frontends_list_matches_this_one_name_for_name_in_the_same_order():
     assert frontend_names() == list(COLORMAPS)
+
+
+def frontend_bars():
+    """The colors of each color bar of the frontend, read from colormapBars.ts: {name: [(r, g, b), ...]}."""
+    source = FRONTEND_BARS.read_text(encoding="utf-8")
+    bars = {}
+    for name, body in re.findall(r'^\s*"?([A-Za-z_]+)"?: \[([^\]]*)\]', source, re.M):
+        bars[name] = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in re.findall(r'"#([0-9a-f]{6})"', body)]
+    return bars
+
+
+def test_the_frontend_has_a_color_bar_for_every_colormap_with_the_colors_of_the_table():
+    # regenerate with docs/tools/colormap_bars.py after changing the list
+    bars = frontend_bars()
+    assert list(bars) == list(COLORMAPS)
+    for name, colors in bars.items():
+        rows = np.round(np.linspace(0, COLORMAP_STEPS - 1, len(colors))).astype(int)
+        assert len(colors) == 64 and colors == [tuple(int(c) for c in lookup_table(name)[r]) for r in rows], name
 
 
 def test_the_frontends_default_matches_this_one():

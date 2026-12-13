@@ -73,9 +73,9 @@ def smoothed_position(frame, note):
 
 def near_scale(colour, name, position, tolerance=BAND, slack=3):
     """Whether ``colour`` is a colour the colormap has somewhere within ``tolerance`` of ``position`` along its scale."""
-    from matplotlib import colormaps
+    from app.services.colormaps import matplotlib_colormap
 
-    samples = colormaps[name](np.linspace(max(position - tolerance, 0), min(position + tolerance, 1), 1001), bytes=True)
+    samples = matplotlib_colormap(name)(np.linspace(max(position - tolerance, 0), min(position + tolerance, 1), 1001), bytes=True)
     return bool((np.abs(samples[:, :3].astype(int) - np.asarray(colour)[:3]).max(axis=1) <= slack).any())
 
 

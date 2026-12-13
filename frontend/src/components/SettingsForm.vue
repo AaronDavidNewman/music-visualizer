@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
+import { colormapGradient } from "../utilities/colormapBars";
 import {
   COLORMAPS,
+  QUICK_COLORMAPS,
   DEFAULT_COLORMAP,
   DEFAULT_BEAT_COLORING,
   DECAY_AMOUNT_RANGE,
@@ -199,6 +201,29 @@ const emit = defineEmits<{ submit: [file: File, settings: JobSettings] }>();
 const windowSize = ref<number>(DEFAULT_WINDOW_SIZE);
 const frameRateText = ref("30");
 const colormap = ref<string>(DEFAULT_COLORMAP);
+// the dropdown has the quick colormaps, and the chosen one as well when it was picked in the More dialog, which has a
+// color bar for every other colormap
+const quickColormaps = QUICK_COLORMAPS.map((value) => COLORMAPS.find((c) => c.value === value)!);
+const moreColormaps = COLORMAPS.filter((c) => !QUICK_COLORMAPS.includes(c.value));
+const shownColormaps = computed(() => {
+  const chosen = moreColormaps.find((c) => c.value === colormap.value);
+  return chosen ? [...quickColormaps, chosen] : quickColormaps;
+});
+const colormapDialog = ref<HTMLDialogElement | null>(null);
+function openColormapDialog() {
+  colormapDialog.value?.showModal();
+}
+function closeColormapDialog() {
+  colormapDialog.value?.close();
+}
+function pickColormap(value: string) {
+  colormap.value = value;
+  closeColormapDialog();
+}
+// a click on the dimmed page around the dialog (the dialog itself has no padding, so only the backdrop is the dialog)
+function onColormapDialogClick(event: MouseEvent) {
+  if (event.target === colormapDialog.value) closeColormapDialog();
+}
 // the Background (feature 050): the default box, and the picked color kept as typed (the chooser and the text field show the same color)
 const useDefaultBackground = ref<boolean>(true);
 const backgroundText = ref<string>(DEFAULT_BACKGROUND_COLOR);
@@ -473,10 +498,35 @@ function onSubmit() {
           <label for="colormap">Colormap</label>
           <InfoPopover label="colormap" :text="colormapHelp" />
         </div>
-        <select id="colormap" v-model="colormap" :disabled="busy">
-          <option v-for="map in COLORMAPS" :key="map.value" :value="map.value">{{ map.label }}</option>
-        </select>
+        <div class="colormap-pick">
+          <select id="colormap" v-model="colormap" :disabled="busy">
+            <option v-for="map in shownColormaps" :key="map.value" :value="map.value">{{ map.label }}</option>
+          </select>
+          <button type="button" class="colormap-more" aria-haspopup="dialog" :disabled="busy" @click="openColormapDialog">More…</button>
+        </div>
+        <span class="colormap-bar" :style="{ background: colormapGradient(colormap) }" aria-hidden="true"></span>
         <small v-if="colormapError" class="error">{{ colormapError }}</small>
+        <dialog ref="colormapDialog" class="colormap-dialog" aria-labelledby="colormap-dialog-title" @click="onColormapDialogClick">
+          <div class="colormap-dialog-body">
+            <h3 id="colormap-dialog-title">More colormaps</h3>
+            <div class="colormap-choices">
+              <button
+                v-for="map in moreColormaps"
+                :key="map.value"
+                type="button"
+                class="colormap-choice"
+                :class="{ chosen: map.value === colormap }"
+                :aria-pressed="map.value === colormap"
+                :data-colormap="map.value"
+                @click="pickColormap(map.value)"
+              >
+                <span class="colormap-name">{{ map.label }}</span>
+                <span class="colormap-bar" :style="{ background: colormapGradient(map.value) }" aria-hidden="true"></span>
+              </button>
+            </div>
+            <button type="button" class="colormap-close" @click="closeColormapDialog">Close</button>
+          </div>
+        </dialog>
       </div>
     </SettingsGroup>
 
@@ -1185,6 +1235,81 @@ function onSubmit() {
 .field .background-pick input[type="text"] {
   width: 6rem;
   font-variant-numeric: tabular-nums;
+}
+/* the colormap: the dropdown and the More button side by side, the color bar of the chosen colormap under them, and the
+   More dialog with a color bar to click for every other colormap */
+.colormap-pick {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.field .colormap-pick select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+button.colormap-more {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9rem;
+}
+.colormap-bar {
+  display: block;
+  height: 0.6rem;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 2px;
+}
+.colormap-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid #999;
+  border-radius: 6px;
+}
+.colormap-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+.colormap-dialog-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.colormap-dialog h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.colormap-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+button.colormap-choice {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+button.colormap-choice:hover {
+  border-color: #667;
+  background: #f4f7ff;
+}
+button.colormap-choice.chosen {
+  border-color: #2a5bd7;
+  box-shadow: 0 0 0 2px rgba(42, 91, 215, 0.35);
+}
+button.colormap-choice .colormap-bar {
+  height: 1rem;
+}
+button.colormap-close {
+  justify-self: end;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.95rem;
 }
 small {
   color: #555;

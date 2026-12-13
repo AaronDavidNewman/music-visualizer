@@ -32,7 +32,7 @@ from .recent_notes import RecentNoteData
 from .rhythm_circles import RhythmData
 
 OWN_BACKGROUND = (0, 0, 0)  # the background when the default is chosen
-
+hspaces: np.ndarray = np.int32(np.linspace(0, 83, 600))
 
 @dataclass(frozen=True)
 class SandboxData:
@@ -79,7 +79,10 @@ def draw_frame(
         ``Pictures`` ``(height, width, 3)`` - the picture of the frame, 0 to 255.
     """
     picture: Pictures = np.empty((height, width, 3), dtype=np.uint8)
-    picture[:] = background
+    binix = data.energy.levels[frame]*values[frame, :84]
+    cols = colors[np.uint8(np.interp(hspaces, np.arange(len(binix)), binix))]
+    for row in range(height):
+      picture[row] = cols
     return picture
 
 

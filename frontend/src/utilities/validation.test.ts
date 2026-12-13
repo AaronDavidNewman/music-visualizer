@@ -12,6 +12,7 @@ import {
   validateExtraNotes,
   COLORMAPS,
   DEFAULT_COLORMAP,
+  QUICK_COLORMAPS,
   colormapLabel,
   validateColormap,
   DEFAULT_IMAGE_TYPE,
@@ -203,6 +204,20 @@ describe("colormap", () => {
 
   it("shows an unknown value as it is", () => {
     expect(colormapLabel("no_such_colormap")).toBe("no_such_colormap");
+  });
+
+  it("puts Cool Warm, Blues, Hot, Viridis and Grayscale in the dropdown, the default first, and every other colormap in the More dialog", () => {
+    expect(QUICK_COLORMAPS.map(colormapLabel)).toEqual(["Cool Warm", "Blues", "Hot", "Viridis", "Grayscale"]);
+    expect(QUICK_COLORMAPS[0]).toBe(DEFAULT_COLORMAP);
+    expect(QUICK_COLORMAPS.every((v) => values.includes(v))).toBe(true);
+    expect(new Set(QUICK_COLORMAPS).size).toBe(QUICK_COLORMAPS.length);
+  });
+
+  it("offers the scientific colormaps algae, deep, speed, acton, amber, ember, emerald, pepper, managua and seasons", () => {
+    for (const v of ["algae", "deep", "speed", "acton", "amber", "ember", "emerald", "pepper", "managua", "seasons"]) {
+      expect(values, v).toContain(v);
+      expect(QUICK_COLORMAPS, v).not.toContain(v);
+    }
   });
 
   it.each(values)("accepts %j", (v) => {

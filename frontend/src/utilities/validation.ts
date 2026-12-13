@@ -96,7 +96,9 @@ export function validateImageType(value: string): string | null {
   return IMAGE_TYPES.some((t) => t.value === value) ? null : imageTypeMessage;
 }
 
-/** The colormaps that can be chosen: four of matplotlib's named scales. A picture's colors come from the chosen scale. */
+/** The colormaps that can be chosen: matplotlib's named scales, then the scientific colormaps of the backend's `colormaps`
+ * package (cmocean, Crameri and CMasher). A picture's colors come from the chosen scale. The order is the backend's
+ * (backend/tests/test_colormaps.py checks it); colormapBars.ts has the colors of each for the color bars. */
 export const COLORMAPS = [
   { value: "coolwarm", label: "Cool Warm" },
   { value: "YlOrRd", label: "Autumn" },
@@ -108,9 +110,22 @@ export const COLORMAPS = [
   { value: "hot", label: "Hot (classic)" },
   { value: "Wistia", label: "Wistia" },
   { value: "Paired", label: "Paired" },
-  { value: "gist_rainbow", label: "Rainbow" }
+  { value: "gist_rainbow", label: "Rainbow" },
+  { value: "algae", label: "Algae" },
+  { value: "deep", label: "Deep" },
+  { value: "speed", label: "Speed" },
+  { value: "acton", label: "Acton" },
+  { value: "amber", label: "Amber" },
+  { value: "ember", label: "Ember" },
+  { value: "emerald", label: "Emerald" },
+  { value: "pepper", label: "Pepper" },
+  { value: "managua", label: "Managua" },
+  { value: "seasons", label: "Seasons" },
 ] as const;
 export const DEFAULT_COLORMAP = "coolwarm";
+/** The colormaps of the dropdown, in this order (Cool Warm, Blues, Hot, Viridis, Grayscale); every other one is picked
+ * from its color bar in the More dialog. */
+export const QUICK_COLORMAPS: readonly string[] = ["coolwarm", "Blues", "inferno", "viridis", "Greys"];
 
 const colormapMessage = `The colormap must be one of ${COLORMAPS.map((c) => c.value).join(", ")}.`;
 

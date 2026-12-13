@@ -3,7 +3,7 @@ import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 import SettingsForm from "./SettingsForm.vue";
 import formSource from "./SettingsForm.vue?raw";
-import { COLORMAPS, DEFAULT_COLORMAP, IMAGE_TYPES as ALL_IMAGE_TYPES } from "../utilities/validation";
+import { COLORMAPS, DEFAULT_COLORMAP, IMAGE_TYPES as ALL_IMAGE_TYPES, QUICK_COLORMAPS, colormapLabel } from "../utilities/validation";
 import { halfLifeHelp, keyHalfLifeHelp } from "../utilities/help";
 
 const IMAGE_TYPE_VALUES = ALL_IMAGE_TYPES.map((t) => t.value as string);
@@ -119,19 +119,51 @@ describe("the image type controls", () => {
 });
 
 describe("the colormap dropdown", () => {
-  it("offers every colormap of the list in order, starts at the default, and has a label and an info button", async () => {
+  it("offers the quick colormaps in order, starts at the default, and has a label and an info button", async () => {
     const html = await render();
-    expect(options(html, "colormap")).toEqual(COLORMAPS.map((c) => c.label));
+    expect(options(html, "colormap")).toEqual(QUICK_COLORMAPS.map(colormapLabel));
     const select = html.match(new RegExp(`<select id="colormap"[^>]*>([^]*?)</select>`));
     expect(select![1]).toMatch(new RegExp(`<option value="${DEFAULT_COLORMAP}"[^>]*selected`));
-    for (const c of COLORMAPS) expect(select![1]).toContain(`<option value="${c.value}"`);
+    for (const v of QUICK_COLORMAPS) expect(select![1]).toContain(`<option value="${v}"`);
     expect(html).toContain(">Colormap</label>");
     expect(html).toContain('aria-label="About colormap"');
   });
 
-  it("is disabled while a job is running and not otherwise", async () => {
+  it("is disabled while a job is running and not otherwise, and so is the More button", async () => {
     expect(await render(true)).toMatch(/<select id="colormap"[^>]*disabled/);
     expect(await render(false)).not.toMatch(/<select id="colormap"[^>]*disabled/);
+    expect(await render(true)).toMatch(/<button[^>]*class="colormap-more"[^>]*disabled/);
+    expect(await render(false)).not.toMatch(/<button[^>]*class="colormap-more"[^>]*disabled/);
+  });
+
+  it("has a More button that opens a dialog with a color bar to click for every colormap not in the dropdown, in order", async () => {
+    const html = await render();
+    expect(html).toMatch(/<button type="button" class="colormap-more"[^>]*aria-haspopup="dialog"[^>]*>More…<\/button>/);
+    expect(formSource).toMatch(/@click="openColormapDialog"/);
+    expect(formSource).toContain("colormapDialog.value?.showModal()");
+    const dialog = html.match(/<dialog[^>]*class="colormap-dialog"[^>]*>([\s\S]*?)<\/dialog>/);
+    expect(dialog).not.toBeNull();
+    const rest = COLORMAPS.filter((c) => !QUICK_COLORMAPS.includes(c.value));
+    expect([...dialog![1].matchAll(/data-colormap="([^"]+)"/g)].map((m) => m[1])).toEqual(rest.map((c) => c.value));
+    expect(rest.length + QUICK_COLORMAPS.length).toBe(COLORMAPS.length);
+    for (const c of rest) {
+      const choice = dialog![1].match(new RegExp(`<button[^>]*data-colormap="${c.value}"[^>]*>([\\s\\S]*?)</button>`));
+      expect(choice![1], c.value).toContain(`>${c.label}</span>`);
+      expect(choice![1], c.value).toMatch(/class="colormap-bar" style="background:linear-gradient\(to right, #[0-9a-f]{6} 0\.000%/);
+    }
+    expect(dialog![1]).toMatch(/<button type="button" class="colormap-close"[^>]*>Close<\/button>/);
+  });
+
+  it("shows the color bar of the chosen colormap under the dropdown", async () => {
+    const html = await render();
+    const at = html.indexOf('<select id="colormap"');
+    expect(html.slice(at, html.indexOf("<dialog", at))).toMatch(/class="colormap-bar" style="background:linear-gradient\(to right, #[0-9a-f]{6} 0\.000%/);
+  });
+
+  it("picks a colormap of the dialog by its bar, closes the dialog, and then shows it in the dropdown as well", () => {
+    expect(formSource).toMatch(/@click="pickColormap\(map\.value\)"/);
+    expect(formSource).toMatch(/function pickColormap\(value: string\) \{\s+colormap\.value = value;\s+closeColormapDialog\(\);/);
+    expect(formSource).toMatch(/return chosen \? \[\.\.\.quickColormaps, chosen\] : quickColormaps;/);
   });
 
   it("comes after the frame rate row, the last control of the top group", async () => {

@@ -54,7 +54,7 @@ from PIL import Image
 
 from .array_types import ArrayLike, BeatPositions, FrameGrid, GridValues
 from .beat_wave import DEFAULT_WAVE_COUNT, check_wave_count, wave_modifier
-from .colormaps import COLORMAP_STEPS, check_beat, check_colormap, lookup_table
+from .colormaps import COLORMAP_STEPS, check_beat, check_colormap, lookup_table, matplotlib_colormap
 
 # matplotlib sizes a figure in inches; at this many dots per inch a figure of width / DPI by height / DPI inches is
 # exactly width by height pixels
@@ -205,7 +205,7 @@ def write_contour_frames(
                         continue
                 # ADN I added levels
                 levels = np.linspace(Z.min(), Z.max(), 12)
-                axes.contourf(x, y, Z, levels=levels, cmap=colormap, vmin=0, vmax=top)
+                axes.contourf(x, y, Z, levels=levels, cmap=matplotlib_colormap(colormap), vmin=0, vmax=top)
                 pyplot.savefig(path)
         finally:
             pyplot.close(figure)

@@ -1,27 +1,43 @@
-"""Colors from a named matplotlib colormap.
+"""Colors from a named colormap: one of matplotlib's own, or one of the scientific colormaps of the ``colormaps``
+package (cmocean's algae, deep and speed, Crameri's acton and managua, and CMasher's amber, ember, emerald, pepper and
+seasons).
 
 A picture takes its colors from the table of the chosen colormap (256 entries, row 0 the first color and row 255 the
 last; row 128 is the middle color that most pictures use as their background).
 
-This is the only module that uses matplotlib. It is imported the first time a table is needed (never ``pyplot``), so the
-server starts and the tests that do not draw run without paying for it.
+This module finds the colormaps. matplotlib and the ``colormaps`` package are imported the first time a colormap is
+needed (never ``pyplot``), so the server starts and the tests that do not draw run without paying for them.
 
 Order of operations:
     1. Check the name - ``check_colormap()`` - one of ``COLORMAPS``, else refused.
-    2. Build the table - ``lookup_table()`` (made once for each name, then cached) - samples the colormap at 256 evenly
+    2. Find the colormap - ``matplotlib_colormap()`` - matplotlib's registry for ``MATPLOTLIB_COLORMAPS``, the
+       ``colormaps`` package for ``PACKAGE_COLORMAPS``: a matplotlib ``Colormap`` (Contour hands it to ``contourf``).
+    3. Build the table - ``lookup_table()`` (made once for each name, then cached) - samples the colormap at 256 evenly
        spaced positions: ``ColorTable`` ``(256, 3)``, the RGB color of each step, read-only.
-    3. (Separate check, used by the drawing of the types that follow the beat) ``check_beat()`` - turns the beat
+    4. (Separate check, used by the drawing of the types that follow the beat) ``check_beat()`` - turns the beat
        positions into a float64 array and refuses what is not one number from 0 to 1 for each frame: ``BeatPositions``
        ``(frames,)``.
 """
 
 import functools
+import importlib
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .array_types import ArrayLike, BeatPositions, ColorTable
 
-COLORMAPS = ("coolwarm", "YlOrRd", "inferno", "Blues", "viridis", "Greys", "hsv", "hot", "Wistia", "Paired", "gist_rainbow")
+if TYPE_CHECKING:
+    from matplotlib.colors import Colormap
+
+# matplotlib's own colormaps, found by name in its registry
+MATPLOTLIB_COLORMAPS = (
+    "coolwarm", "YlOrRd", "inferno", "Blues", "viridis", "Greys", "hsv", "hot", "Wistia", "Paired", "gist_rainbow",
+)
+# the scientific colormaps of the ``colormaps`` package, taken from the package by name (managua is in matplotlib 3.10 as
+# well, with the same colors; the package is used for all ten so that the colors do not depend on the matplotlib version)
+PACKAGE_COLORMAPS = ("algae", "deep", "speed", "acton", "amber", "ember", "emerald", "pepper", "managua", "seasons")
+COLORMAPS = MATPLOTLIB_COLORMAPS + PACKAGE_COLORMAPS
 DEFAULT_COLORMAP = "coolwarm"
 COLORMAP_STEPS = 256
 MIDDLE_COLOR_ROW = 128  # the middle color of the colormap: the background of most pictures
@@ -32,6 +48,17 @@ def check_colormap(value: object) -> str:
     if not isinstance(value, str) or value not in COLORMAPS:
         raise ValueError(f"The colormap must be one of {', '.join(COLORMAPS)}.")
     return value
+
+
+def matplotlib_colormap(name: str) -> "Colormap":
+    """The matplotlib ``Colormap`` of the offered colormap ``name``: from matplotlib's registry, or from the ``colormaps``
+    package for the names in ``PACKAGE_COLORMAPS`` (whose colormaps are matplotlib ``ListedColormap`` objects)."""
+    check_colormap(name)
+    if name in PACKAGE_COLORMAPS:
+        return getattr(importlib.import_module("colormaps"), name)
+    from matplotlib import colormaps  # imported here on purpose: see the module docstring
+
+    return colormaps[name]
 
 
 @functools.lru_cache(maxsize=None)
@@ -45,10 +72,8 @@ def lookup_table(name: str) -> ColorTable:
         ``ColorTable`` ``(256, 3)`` - the red, green and blue (0 to 255) of each of the 256 steps of the colormap, from
         its first color to its last; read-only.
     """
-    check_colormap(name)
-    from matplotlib import colormaps  # imported here on purpose: see the module docstring
-
-    table = np.ascontiguousarray(colormaps[name](np.linspace(0, 1, COLORMAP_STEPS), bytes=True)[:, :3], dtype=np.uint8)
+    colormap = matplotlib_colormap(name)
+    table = np.ascontiguousarray(colormap(np.linspace(0, 1, COLORMAP_STEPS), bytes=True)[:, :3], dtype=np.uint8)
     table.setflags(write=False)
     return table
 

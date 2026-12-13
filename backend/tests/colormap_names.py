@@ -2,8 +2,8 @@
 
 The list in ``app.services.colormaps`` can be changed by hand (names added, removed or renamed). The tests therefore never
 name a colormap; they use the names below, which are derived from ``COLORMAPS`` and ``DEFAULT_COLORMAP``. The one thing a
-name must always do is to be a valid matplotlib colormap, which ``test_colormaps.py`` checks for every name, together with
-the frontend's list matching this one.
+name must always do is to be a valid colormap (matplotlib's own, or one of the ``colormaps`` package), which
+``test_colormaps.py`` checks for every name, together with the frontend's list (and its color bars) matching this one.
 """
 
 from app.services.colormaps import COLORMAPS, DEFAULT_COLORMAP, lookup_table
