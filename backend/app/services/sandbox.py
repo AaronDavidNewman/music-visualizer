@@ -21,6 +21,7 @@ import numbers
 from dataclasses import dataclass
 from pathlib import Path
 import random
+import matplotlib.colors as mcolors
 
 import numpy as np
 from PIL import Image
@@ -40,110 +41,6 @@ hspaces: np.ndarray = np.int32(np.linspace(0, 83, 600))
 normstep = np.linspace(0, 1, 600)
 previousNotes: np.ndarray = np.zeros((NOTE_HISTORY, 600))
 previousArgs: np.ndarray = np.zeros((NOTE_HISTORY, 600))
-
-class SandboxState:
-  HISTORY_COUNT = 5
-  def __init__(self, sample_rate: float, sample_size: float, background: BackgroundColor):
-    self.picture_buffer = []
-    self.freqUpper = [440, 660]
-    self.freqLower = [256, 440]
-    self.history_index = 0
-    self.sample_rate = sample_rate
-    self.sample_size = sample_size
-    self.drift_rate = 2
-    height = 400
-    width = 600
-    self.sample_time = self.sample_size / self.sample_rate
-    for i in range(SandboxState.HISTORY_COUNT):
-      buf = np.empty((height, width, 3), dtype=np.uint8)
-      buf[:] = background
-      self.picture_buffer.append(buf)
-    
-  def buffer(self):
-    if self.history_index >= len(self.picture_buffer) or self.history_index < 0:
-      print('error in thing')
-    return self.picture_buffer[self.history_index].copy()
-  def bufferReduce(self, hindex: int):
-    self.picture_buffer[hindex] = 2 * (self.picture_buffer[hindex] // 3)
-
-  def advance_history(self):
-    self.history_index = (self.history_index + 1) % SandboxState.HISTORY_COUNT
-  
-  def drift_frequency(self):
-    for i in range(len(self.freqUpper)):
-      self.freqUpper[i] += random.randrange(-1, 1, 1)
-    for i in range(len(self.freqLower)):
-      self.freqLower[i] += random.randrange(-1, 1, 1)
-  def drift_towards_uppers(self, index, frequency, drift):
-    if frequency > self.freqUpper[index] + drift:
-      self.freqUpper[index] += drift
-    elif frequency < self.freqUpper[index] - drift:
-      self.freqUpper[index] -= drift
-    elif frequency != self.freqUpper[index] and drift > 1:
-      self.drift_towards_uppers(index, frequency, 1)
-  def drift_towards_lowers(self, index, frequency, drift):
-    if frequency > self.freqLower[index] + drift:
-      self.freqLower[index] += drift
-    elif frequency < self.freqLower[index] - drift:
-      self.freqLower[index] -= drift
-    elif frequency != self.freqLower[index] and drift > 1:
-      self.drift_towards_lowers(index, frequency, 1)
-
-  def add_colors(self, c1, c2):
-    rv = [0,0,0]
-    for i in range(3):
-      rv[i] = np.uint8(min(255, np.uint32(c1[i]) + np.uint32(c2[i])))
-    return tuple(rv)
-
-    return tuple(min(255,(c1[i] + c2[i])) for i in range(3))
-  def check(self, y, x, iy, ix):
-    if y + iy >= 400 or y < 0 or x + ix >= 600 or x < 0:
-      return False
-    return True
-  def write_color(self, y, x, color, buf, size):
-    for ix in range(size):
-      for iy in range(size):
-        if self.check(y, x, iy, ix):
-          buf[y + iy, x + ix] = color
-
-  def frame_to_time(self, frame, frame_rate):
-    return frame / frame_rate
-  def add_buffers(self, y, x, size):
-    for ix in range(size):
-      for iy in range(size):
-        if self.check(y, x, iy, ix):
-          color = self.picture_buffer[self.history_index][y + iy,x + ix]
-          for i in range(SandboxState.HISTORY_COUNT):
-            if i != self.history_index:
-                color = self.add_colors(self.picture_buffer[i][y + iy, x + ix],color)
-          self.picture_buffer[self.history_index][y + iy,x + ix] = color
-  def upperAngle(self, index):
-    return self.freqUpper[index] / (2 * np.pi)
-  def lowerAngle(self, index):
-    return self.freqLower[index] / (2 * np.pi)
-  def compute(self, amp: np.float32, frame: int, frame_rate: int, colors: ColorTable):
-    index = self.history_index
-    buf = self.picture_buffer[index]
-    tim = np.linspace(self.frame_to_time(frame, frame_rate), 
-      self.frame_to_time(frame + 5, frame_rate), 600)
-    beatampx = 60 + 30 * amp
-    beatampy = 60 + 30 * amp
-    for t in tim:
-      x = 300 + np.int32(beatampx * np.sin(self.upperAngle(0) * t) + 
-        0.5*beatampx * np.sin(self.lowerAngle(0) * t))
-      y = 200 + np.int32(beatampy * np.sin(self.upperAngle(1) * t) + 
-        0.5*beatampy * np.sin(self.lowerAngle(1) * t))
-      # x = 300 + np.int32(beatampx * np.sin(self.upperAngle(0) * t))
-      # y = 200 + np.int32(beatampy * np.sin(self.upperAngle(1) * t))
-      x = max(min(x, 599), 0)
-      y = max(min(y, 399), 0)
-      color = self.add_colors(buf[y,x], colors[128])
-      self.write_color(y, x, color, buf, 3)
-      self.add_buffers(y, x, 3)
-    return buf
-
-  
-
 
 @dataclass(frozen=True)
 class SandboxData:
@@ -172,6 +69,145 @@ class SandboxData:
         """The number of frames: the length of ``beat``."""
         return int(np.asarray(self.beat).shape[0])
 
+class SandboxState:
+  HISTORY_COUNT = 5
+  def __init__(self, sample_rate: float, sample_size: float, 
+    background: BackgroundColor, data: SandboxData, colors: ColorTable,
+    width: int = 600, height: int = 400, speed_run = True):
+    self.picture_buffer = []
+    self.freqUpper = [0, 0]
+    self.freqLower = [0, 0]
+    self.history_index = 0
+    self.sample_rate = sample_rate
+    self.sample_size = sample_size
+    self.frame_rate = data.frame_rate
+    self.frame_count = data.frame_count
+    self.background = background
+    self.start_frequency = 64
+    self.colors = colors
+    # reverse colormap that gets darker
+    if np.sum(colors[0]) > np.sum(colors[colors.shape[0] - 1]):
+      self.colors = colors[::-1]
+    self.speed_run = False
+    self.initial_color = np.round(colors.shape[0] / 2)
+    self.speed_checks = []
+    self.speed_checks.append(0.25 * self.frame_count)
+    self.speed_checks.append(0.5 * self.frame_count)
+    self.speed_checks.append(0.75 * self.frame_count)
+    self.drift_rate = 2
+    self.color_weight = 0.9
+    self.reduce_value = 0.9
+    self.height = height
+    self.width = width
+    self.xoffset = self.width // 2
+    self.yoffset = self.height // 2
+    self.max_color_index = self.colors.shape[0] - 1
+    for i in range(SandboxState.HISTORY_COUNT):
+      buf = np.empty((height, width), dtype=np.float32)
+      buf[:] = 0
+      self.picture_buffer.append(buf)
+        
+  def get_render_buffer(self):
+    if self.history_index >= len(self.picture_buffer) or self.history_index < 0:
+      print('error in thing')
+    rv = np.empty((self.height, self.width, 3), dtype=np.uint8)
+    buf = self.picture_buffer[self.history_index]
+    for x in range(self.width):
+      for y in range(self.height):
+        try:
+          if buf[y, x] is None or buf[y, x] < 1:
+            rv[y, x] = self.background
+          else:
+            rv[y, x] = self.colors[np.uint8(min(buf[y, x], self.max_color_index))]
+        except Exception as e:
+          print(f'en error ah {e}')
+          
+    return rv
+  def bufferReduce(self):
+    np.clip(self.picture_buffer[self.history_index], 0, 255)
+    for i in range(SandboxState.HISTORY_COUNT - 1):
+      hindex = (self.history_index + i + i) % SandboxState.HISTORY_COUNT
+      self.picture_buffer[hindex] *= self.reduce_value
+    
+  
+  def speed_run_skip(self, frame: int):
+    if not self.speed_run or self.frame_count < 400:
+      return False
+    for i in range(len(self.speed_checks)):
+      if abs(self.speed_checks[i] - frame) < 50:
+        return False
+    return True  
+  def advance_history(self):
+    self.history_index = (self.history_index + 1) % SandboxState.HISTORY_COUNT
+  
+  def drift_towards_uppers(self, index, frequency, drift):
+    if self.freqUpper[index] == 0:
+      self.freqUpper[index] = frequency      
+    elif frequency > self.freqUpper[index] + drift:
+      self.freqUpper[index] += drift
+    elif frequency < self.freqUpper[index] - drift:
+      self.freqUpper[index] -= drift
+    elif frequency != self.freqUpper[index] and drift > 1:
+      self.drift_towards_uppers(index, frequency, drift - 1)
+  def drift_towards_lowers(self, index, frequency, drift):
+    if self.freqLower[index] == 0:
+      self.freqLower[index] = frequency
+    elif frequency > self.freqLower[index] + drift:
+      self.freqLower[index] += drift
+    elif frequency < self.freqLower[index] - drift:
+      self.freqLower[index] -= drift
+    elif frequency != self.freqLower[index] and drift > 1:
+      self.drift_towards_lowers(index, frequency, drift - 1)
+
+  def range_check(self, y, x, iy, ix):
+    if y + iy >= self.height or y < 0 or x + ix >= self.width or x < 0:
+      return False
+    return True
+  def write_color(self, y, x, color, buf, size):
+    for ix in range(size):
+      for iy in range(size):
+        if self.range_check(y, x, iy, ix):
+          buf[y + iy, x + ix] = min(self.max_color_index, color)
+
+  def frame_to_time(self, frame, frame_rate):
+    return frame / frame_rate
+  def upperAngle(self, index):
+    return self.freqUpper[index] / (2 * np.pi)
+  def lowerAngle(self, index):
+    return self.freqLower[index] / (2 * np.pi)
+  def compute(self, amp: np.float32, frame: int, frame_rate: int):
+    # we don't have a frequency yet
+    if self.freqUpper[0] == 0:
+      return
+    index = self.history_index
+    buf = self.picture_buffer[index]
+    beatampx = 80 + 40 * amp
+    beatampy = 80 + 40 * amp
+    tim = np.linspace(self.frame_to_time(frame - 2, frame_rate), 
+      self.frame_to_time(frame + 2, frame_rate), 600)
+    xshapes = []
+    yshapes = []
+    for z in range(5):
+      xs = self.xoffset + np.int32(beatampx * np.sin(self.upperAngle(0) * tim) + 
+            0.5*beatampx * np.sin(self.lowerAngle(0) * tim))
+      ys = self.yoffset + np.int32(beatampy * np.sin(self.upperAngle(1) * tim) + 
+        0.5*beatampy * np.sin(self.lowerAngle(1) * tim))
+      xshapes.append(xs)
+      yshapes.append(ys)
+      beatampx *= 0.9
+      beatampy *= 0.9
+
+    for z in range(len(xshapes)):
+      xs = xshapes[z]
+      ys = yshapes[z]
+      size = len(xshapes) - z
+      for t in range(xs.shape[0]):
+        color = buf[ys[t],xs[t]]
+        self.write_color(ys[t], xs[t], 
+          min(self.max_color_index, self.color_weight * (color + self.initial_color)), buf, size)
+    return buf
+
+
 
 def draw_frame(
     frame: int, values: NoteStrengths, data: SandboxData, state: SandboxState, colors: ColorTable, 
@@ -190,43 +226,38 @@ def draw_frame(
     Returns:
         ``Pictures`` ``(height, width, 3)`` - the picture of the frame, 0 to 255.
     """
-    picture: Pictures = np.empty((height, width, 3), dtype=np.uint8)
-    binix = data.energy.levels[frame]*values[frame, :84]    
-    maxArgs = np.argsort(binix)[::-1]
-    if binix[maxArgs[0]] == 0:
-      return state.buffer()
-    binix = binix / binix[maxArgs[0]]
-    cols = colors[np.uint8(np.interp(hspaces, np.arange(len(binix)), binix))]
-    for hcount in range(SandboxState.HISTORY_COUNT):
-      hidx = (state.history_index + hcount) % SandboxState.HISTORY_COUNT
-      if hcount == 0:
-        state.compute(data.peaks.position_at_time((frame + 0.5) / data.frame_rate), frame, data.frame_rate, colors)
-      else:
-        state.bufferReduce(hidx)
+    if state.speed_run_skip(frame):
+      picture: Pictures = np.empty((height, width, 3), dtype=np.uint8)
+      picture[:] = state.background
+      return picture
+    amp = data.peaks.position_at_time((frame + 0.5) / data.frame_rate)
+    state.compute(amp, frame, data.frame_rate)
+    state.bufferReduce()
+    # state.add_buffers()
 
     def drift_from_frame_energy(data: SandboxData, frame: int, key: int):
       return np.round(data.energy.key.energy_votes[frame,key] / 2) + 1
     def drift_from_frame_key(data: SandboxData, frame: int, key: int):
       return np.round(data.energy.key.signature_votes[frame,key] / 2) + 1
     # cols = colors[np.uint8(np.interp(hspaces, np.arange(len(binix)), binix))]
-    rv = state.buffer()
+    rv = state.get_render_buffer()
     state.advance_history()
     args = np.argsort(data.energy.key.energy_levels[frame])[::-1]
     args2 = np.argsort(data.energy.key.signature_levels[frame])[::-1]
-    f1 = 256 * np.power(np.power(2, 1/12), args[0])
-    f2 = 256 * np.power(np.power(2, 1/12), args[1])
+    f1 = state.start_frequency * np.power(np.power(2, 1/12), args[0])
+    f2 = state.start_frequency * np.power(np.power(2, 1/12), args[1])
 
-    l1 = 256 * np.power(np.power(2, 1/12), args2[0])
-    l2 = 256 * np.power(np.power(2, 1/12), args2[1])
+    l1 = state.start_frequency * np.power(np.power(2, 1/12), args2[0])
+    l2 = state.start_frequency * np.power(np.power(2, 1/12), args2[1])
     
-    state.drift_towards_uppers(0, f1, 
-       drift_from_frame_energy(data, frame, args[0]))
+    state.drift_towards_uppers(0, f1,
+      drift_from_frame_energy(data, frame, args[0]))
     state.drift_towards_uppers(1, f2,
       drift_from_frame_energy(data, frame, args[1]))
     state.drift_towards_lowers(0, l1,
       drift_from_frame_key(data, frame, args2[0]))
     state.drift_towards_lowers(1, l2,
-      drift_from_frame_key(data, frame, args2[1]))
+     drift_from_frame_key(data, frame, args2[1]))
     # for row in range(height):    
     #  picture[row] = cols
     return rv
@@ -244,7 +275,8 @@ def write_frames_sandbox(
         ``values``: ``ArrayLike`` ``(frames, 88)`` - the strength of each note in each frame (``NoteStrengths``).
     """
     own = background_or(background, OWN_BACKGROUND)
-    state = SandboxState(44100, 4096, own)
+    colors = lookup_table(colormap)
+    state = SandboxState(44100, 4096, own, data, colors)
     colormap = check_colormap(colormap)
     strengths = np.asarray(values, dtype=np.float64)
     if strengths.ndim != 2 or not np.isfinite(strengths).all():
@@ -255,7 +287,6 @@ def write_frames_sandbox(
         if isinstance(size, (bool, np.bool_)) or not isinstance(size, numbers.Integral) or size < 1:
             raise ValueError("The picture size must be two whole numbers of at least 1.")
     width, height = int(width), int(height)
-    colors = lookup_table(colormap)
     directory.mkdir(parents=True, exist_ok=True)
     for frame in range(strengths.shape[0]):
         picture = draw_frame(frame, strengths, data, state, colors, own, width, height)
