@@ -34,13 +34,7 @@ from .recent_notes import RecentNoteData
 from .rhythm_circles import RhythmData
 
 OWN_BACKGROUND = (0, 0, 0)  # the background when the default is chosen
-NOTE_HISTORY = 5
-NOTE_COUNT = 2
 SAMPLE_SIZE = 4096
-hspaces: np.ndarray = np.int32(np.linspace(0, 83, 600))
-normstep = np.linspace(0, 1, 600)
-previousNotes: np.ndarray = np.zeros((NOTE_HISTORY, 600))
-previousArgs: np.ndarray = np.zeros((NOTE_HISTORY, 600))
 
 @dataclass(frozen=True)
 class SandboxData:
@@ -70,13 +64,13 @@ class SandboxData:
         return int(np.asarray(self.beat).shape[0])
 
 class SandboxState:
-  HISTORY_COUNT = 5
+  HISTORY_COUNT = 6
   def __init__(self, sample_rate: float, sample_size: float, 
     background: BackgroundColor, data: SandboxData, colors: ColorTable,
     width: int = 600, height: int = 400, speed_run = True):
     self.picture_buffer = []
-    self.freqUpper = [0, 0]
-    self.freqLower = [0, 0]
+    self.keynotes = np.zeros(2)
+    self.tonenotes = np.zeros(2)
     self.history_index = 0
     self.sample_rate = sample_rate
     self.sample_size = sample_size
@@ -89,12 +83,11 @@ class SandboxState:
     if np.sum(colors[0]) > np.sum(colors[colors.shape[0] - 1]):
       self.colors = colors[::-1]
     self.speed_run = False
-    self.initial_color = np.round(colors.shape[0] / 2)
+    self.initial_color = np.round(colors.shape[0] / SandboxState.HISTORY_COUNT)
     self.speed_checks = []
     self.speed_checks.append(0.25 * self.frame_count)
     self.speed_checks.append(0.5 * self.frame_count)
-    self.speed_checks.append(0.75 * self.frame_count)
-    self.drift_rate = 2
+    # self.speed_checks.append(0.75 * self.frame_count)
     self.color_weight = 0.9
     self.reduce_value = 0.9
     self.height = height
@@ -108,8 +101,6 @@ class SandboxState:
       self.picture_buffer.append(buf)
         
   def get_render_buffer(self):
-    if self.history_index >= len(self.picture_buffer) or self.history_index < 0:
-      print('error in thing')
     rv = np.empty((self.height, self.width, 3), dtype=np.uint8)
     buf = self.picture_buffer[self.history_index]
     for x in range(self.width):
@@ -141,57 +132,65 @@ class SandboxState:
     self.history_index = (self.history_index + 1) % SandboxState.HISTORY_COUNT
   
   def drift_towards_uppers(self, index, frequency, drift):
-    if self.freqUpper[index] == 0:
-      self.freqUpper[index] = frequency      
-    elif frequency > self.freqUpper[index] + drift:
-      self.freqUpper[index] += drift
-    elif frequency < self.freqUpper[index] - drift:
-      self.freqUpper[index] -= drift
-    elif frequency != self.freqUpper[index] and drift > 1:
+    if self.keynotes[index] == 0:
+      self.keynotes[index] = frequency      
+    elif frequency > self.keynotes[index] + drift:
+      self.keynotes[index] += drift
+    elif frequency < self.keynotes[index] - drift:
+      self.keynotes[index] -= drift
+    elif frequency != self.keynotes[index] and drift > 1:
       self.drift_towards_uppers(index, frequency, drift - 1)
   def drift_towards_lowers(self, index, frequency, drift):
-    if self.freqLower[index] == 0:
-      self.freqLower[index] = frequency
-    elif frequency > self.freqLower[index] + drift:
-      self.freqLower[index] += drift
-    elif frequency < self.freqLower[index] - drift:
-      self.freqLower[index] -= drift
-    elif frequency != self.freqLower[index] and drift > 1:
+    if self.tonenotes[index] == 0:
+      self.tonenotes[index] = frequency
+    elif frequency > self.tonenotes[index] + drift:
+      self.tonenotes[index] += drift
+    elif frequency < self.tonenotes[index] - drift:
+      self.tonenotes[index] -= drift
+    elif frequency != self.tonenotes[index] and drift > 1:
       self.drift_towards_lowers(index, frequency, drift - 1)
 
   def range_check(self, y, x, iy, ix):
     if y + iy >= self.height or y < 0 or x + ix >= self.width or x < 0:
       return False
     return True
-  def write_color(self, y, x, color, buf, size):
+  def write_color(self, y, x, color, size):
+    buf = self.picture_buffer[self.history_index]
     for ix in range(size):
       for iy in range(size):
-        if self.range_check(y, x, iy, ix):
+        if self.range_check(y, x, iy, ix):          
+          for bii in range(SandboxState.HISTORY_COUNT - 1):
+            bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
+            color += self.color_weight * self.picture_buffer[bix][y + iy, x + ix]
           buf[y + iy, x + ix] = min(self.max_color_index, color)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate
   def upperAngle(self, index):
-    return self.freqUpper[index] / (2 * np.pi)
+    return self.keynotes[index] / (2 * np.pi)
   def lowerAngle(self, index):
-    return self.freqLower[index] / (2 * np.pi)
+    return self.tonenotes[index] / (2 * np.pi)
   def compute(self, amp: np.float32, frame: int, frame_rate: int):
     # we don't have a frequency yet
-    if self.freqUpper[0] == 0:
+    if self.keynotes[0] == 0:
       return
     index = self.history_index
     buf = self.picture_buffer[index]
-    beatampx = 80 + 40 * amp
-    beatampy = 80 + 40 * amp
-    tim = np.linspace(self.frame_to_time(frame - 2, frame_rate), 
-      self.frame_to_time(frame + 2, frame_rate), 600)
+    ampcoff = self.height / 10
+    beatampx = beatampy = ampcoff*2 + ampcoff * amp
+    tim = np.linspace(self.frame_to_time(frame, frame_rate), 
+      self.frame_to_time(frame + SandboxState.HISTORY_COUNT, frame_rate), self.width)
+    func1 = np.sin(self.upperAngle(0) * tim)
+    func2 = np.sin(self.lowerAngle(0) * tim)
+    func3 = np.sin(self.upperAngle(1) * tim)
+    func4 = np.sin(self.lowerAngle(1) * tim)
     xshapes = []
     yshapes = []
-    for z in range(5):
-      xs = self.xoffset + np.int32(beatampx * np.sin(self.upperAngle(0) * tim) + 
-            0.5*beatampx * np.sin(self.lowerAngle(0) * tim))
-      ys = self.yoffset + np.int32(beatampy * np.sin(self.upperAngle(1) * tim) + 
-        0.5*beatampy * np.sin(self.lowerAngle(1) * tim))
+    for z in range(SandboxState.HISTORY_COUNT):
+      xs = self.xoffset + np.int32(beatampx * func1 + 
+            0.5*beatampx * func2)
+      ys = self.yoffset + np.int32(beatampy * func3 + 
+        0.5*beatampy * func4)
       xshapes.append(xs)
       yshapes.append(ys)
       beatampx *= 0.9
@@ -202,9 +201,9 @@ class SandboxState:
       ys = yshapes[z]
       size = len(xshapes) - z
       for t in range(xs.shape[0]):
-        color = buf[ys[t],xs[t]]
+        # color = buf[ys[t],xs[t]]
         self.write_color(ys[t], xs[t], 
-          min(self.max_color_index, self.color_weight * (color + self.initial_color)), buf, size)
+          self.initial_color, size)
     return buf
 
 
