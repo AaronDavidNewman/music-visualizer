@@ -27,6 +27,9 @@ import {
   isMembraneType,
   formatMusicCharacterResponse,
   isMusicCharacterType,
+  formatHarmonographBuffers,
+  formatToneHalfLife,
+  isHarmonographType,
   formatHalfLife,
   formatKeyHalfLife,
   formatSpirographHistory,
@@ -132,6 +135,9 @@ async function onSubmit(chosen: File, settings: JobSettings) {
             <li v-if="isMusicCharacterType(result.image_type)">Response time: {{ formatMusicCharacterResponse(result.music_character_response) }}</li>
             <li v-if="isEnergyType(result.image_type)">Decay half-life: {{ formatHalfLife(result.half_life) }}</li>
             <li v-if="isEnergyType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>
+            <li v-if="isHarmonographType(result.image_type)">Trail buffers: {{ formatHarmonographBuffers(result.harmonograph_buffers) }}</li>
+            <li v-if="isHarmonographType(result.image_type)">Key half-life: {{ formatKeyHalfLife(result.key_half_life) }}</li>
+            <li v-if="isHarmonographType(result.image_type)">Tone half-life: {{ formatToneHalfLife(result.tone_half_life) }}</li>
             <li v-if="hasBackground(result.image_type)">Background: {{ formatBackground(result.background) }}</li>
             <li v-if="hasGlowTrails(result.image_type)">Glow: {{ formatGlow(result.glow) }}</li>
             <li v-if="hasGlowTrails(result.image_type)">Trail: {{ formatTrail(result.trail) }}</li>

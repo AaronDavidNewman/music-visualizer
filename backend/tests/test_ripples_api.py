@@ -29,8 +29,8 @@ def served(client, job):
 
 
 def test_it_is_the_eleventh_of_the_image_types_and_the_message_lists_it():
-    assert IMAGE_TYPES[11] == TYPE and len(IMAGE_TYPES) == 15  # Membrane (feature 053) came after it
-    assert TYPE_MESSAGE.endswith("polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.")
+    assert IMAGE_TYPES[11] == TYPE and len(IMAGE_TYPES) == 16  # Membrane (feature 053) came after it
+    assert TYPE_MESSAGE.endswith("polychord, polycurve, spirograph, ripples, membrane, music-character, harmonograph, sandbox.")
 
 
 def test_ripples_with_no_other_field_makes_frames_and_reports_the_defaults(client):

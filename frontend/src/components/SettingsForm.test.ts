@@ -95,9 +95,9 @@ describe("the settings removed by feature 043 (window spacing, smoothing, smooth
 });
 
 describe("the image type controls", () => {
-  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane, Music Character and Sandbox in a dropdown that starts at Contour, with a label and an info button", async () => {
+  it("offer Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane, Music Character, Harmonograph and Sandbox in a dropdown that starts at Contour, with a label and an info button", async () => {
     const html = await render();
-    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Polycurve", "Spirograph", "Ripples", "Membrane", "Music Character", "Sandbox"]);
+    expect(options(html, "image-type")).toEqual(["Contour", "Decay", "Decay Exp", "Polar Chords", "Energy graphs", "Chromatic Decay", "Rhythm Circles", "Chromatic Wireframe", "Polychord", "Polycurve", "Spirograph", "Ripples", "Membrane", "Music Character", "Harmonograph", "Sandbox"]);
     const select = html.match(new RegExp(`<select id="image-type"[^>]*>([^]*?)</select>`));
     expect(select![1]).toMatch(/<option value="contour"[^>]*selected/);
     for (const removed of ["tiles", "blended", "circles", "circles_paint", "concentric"]) expect(select![1]).not.toContain(`<option value="${removed}"`);
@@ -405,7 +405,7 @@ describe("the groups of the chosen image type (Story 2)", () => {
 
 
   it("keeps the groups of the types in one list, shown by the group model", () => {
-    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"]');
+    expect(formSource).toContain('TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character", "harmonograph"]');
     for (const removed of ["circleUnit", "circleRadius", "circleResize", "circleMemory", "circleNotes", "blendWidth"]) expect(formSource, removed).not.toContain(removed);
   });
 
@@ -918,7 +918,7 @@ describe("the page for Chromatic Decay (feature 035)", () => {
     expect(formSource).toContain("validateChromaticRate(chromaticRate.value)");
     expect(formSource).toMatch(/!decayRateError\.value &&\s+!chromaticRateError\.value &&/); // an invalid rate blocks Create frames
     expect(formSource).toContain('(inTypeGroup("chromatic-decay-rate") && !!chromaticRateError.value)');
-    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"]');
+    expect(formSource).toContain('"decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character", "harmonograph"]');
   });
 });
 
@@ -1305,6 +1305,40 @@ describe("the page for Spirograph (feature 046)", () => {
   });
 });
 
+describe("the page for the Harmonograph", () => {
+  it("shows Analysis, Colormap, Image type, Harmonograph (Trail buffers, Key half-life, Tone half-life), Local peaks and Background, in this order", async () => {
+    const groups = groupsOf(await renderType("harmonograph"));
+    expect(groups.map((g) => [g.id, g.controls])).toEqual([
+      ["analysis", ["window-size", "frame-rate"]],
+      ["colormap", ["colormap"]],
+      ["image-type", ["image-type"]],
+      ["harmonograph", ["harmonograph-buffers", "key-half-life", "tone-half-life"]],
+      ["concentric-peaks", ["peak-distance"]],
+      ["background", ["background"]],
+    ]);
+  });
+
+  it("has the Trail buffers slider from 4 to 8 at 6 and the Tone half-life slider from 1 to 60 at 16, with readouts and info buttons", async () => {
+    const html = await renderType("harmonograph");
+    const buffers = html.match(/<input id="harmonograph-buffers"[^>]*>/)?.[0] ?? "";
+    for (const part of ['type="range"', 'min="4"', 'max="8"', 'step="1"', 'value="6"']) expect(buffers, part).toContain(part);
+    const tone = html.match(/<input id="tone-half-life"[^>]*>/)?.[0] ?? "";
+    for (const part of ['type="range"', 'min="1"', 'max="60"', 'step="1"', 'value="16"']) expect(tone, part).toContain(part);
+    expect(html).toMatch(/<output[^>]*for="harmonograph-buffers"[^>]*>6 buffers<\/output>/);
+    expect(html).toMatch(/<output[^>]*for="tone-half-life"[^>]*>16 s<\/output>/);
+    expect(html).toContain('aria-label="About trail buffers"');
+    expect(html).toContain('aria-label="About tone half-life"');
+  });
+
+  it("sends both settings, and an invalid one blocks Create frames and flags the group", () => {
+    expect(formSource).toContain("toneHalfLife: toneHalfLife.value,");
+    expect(formSource).toContain("harmonographBuffers: harmonographBuffers.value,");
+    expect(formSource).toMatch(/!toneHalfLifeError\.value &&\s+!harmonographBuffersError\.value &&/);
+    expect(formSource).toContain('(inTypeGroup("tone-half-life") && !!toneHalfLifeError.value)');
+    expect(formSource).toContain('(inTypeGroup("harmonograph-buffers") && !!harmonographBuffersError.value)');
+  });
+});
+
 describe("the page for Energy graphs (feature 048)", () => {
   it("shows Analysis, Colormap, Image type and Energy graphs (the Decay half-life and the Key half-life), in this order", async () => {
     const groups = groupsOf(await renderType("energy-graphs"));
@@ -1368,7 +1402,7 @@ describe("the page for Energy graphs (feature 048)", () => {
     for (const type of IMAGE_TYPE_VALUES.filter((t) => t !== "energy-graphs")) {
       const html = await renderType(type);
       expect(html, type).not.toContain('id="half-life"');
-      expect(html, type).not.toContain('id="key-half-life"');
+      if (type !== "harmonograph") expect(html, type).not.toContain('id="key-half-life"');
       expect(html, type).not.toContain('data-group="energy-graphs"');
     }
   });

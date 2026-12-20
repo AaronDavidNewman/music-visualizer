@@ -54,6 +54,10 @@ export interface JobResult {
   half_life: number;
   /** Energy graphs: the key half-life of the key votes in seconds, 1 to 60 (feature 049); sent and echoed for every picture. */
   key_half_life: number;
+  /** Harmonograph: the tone half-life of the energy votes in seconds, 1 to 60; sent and echoed for every picture. */
+  tone_half_life: number;
+  /** Harmonograph: the trail buffers, 4 to 8; sent and echoed for every picture. */
+  harmonograph_buffers: number;
   /** The background (feature 050): "default" or the picked color as lowercase #rrggbb; echoed for every picture, not used by Contour. */
   background: string;
   /** Spirograph and Polychord (feature 051): the glow in percent (0 to 100) and the trail length in seconds (0 to 4); echoed for every picture. */
@@ -126,6 +130,10 @@ export interface JobSettings {
   halfLife: number;
   /** Energy graphs (feature 049): the key half-life in seconds, a whole number from 1 to 60. */
   keyHalfLife: number;
+  /** Harmonograph: the tone half-life in seconds, a whole number from 1 to 60. */
+  toneHalfLife: number;
+  /** Harmonograph: the trail buffers, a whole number from 4 to 8. */
+  harmonographBuffers: number;
   /** Background (feature 050): "default" (each picture's own) or a color as #rrggbb. */
   background: string;
   /** Glow and trails (feature 051): the glow, 0 to 100 percent, and the trail length, 0 to 4 seconds; used by Spirograph and Polychord. */
@@ -176,6 +184,8 @@ export async function submitJob(file: File, settings: JobSettings): Promise<JobR
   body.append("music_character_response", String(settings.musicCharacterResponse));
   body.append("half_life", String(settings.halfLife));
   body.append("key_half_life", String(settings.keyHalfLife));
+  body.append("tone_half_life", String(settings.toneHalfLife));
+  body.append("harmonograph_buffers", String(settings.harmonographBuffers));
   body.append("background", settings.background);
   body.append("glow", String(settings.glow));
   body.append("trail", String(settings.trail));

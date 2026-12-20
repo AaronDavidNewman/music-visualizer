@@ -106,8 +106,16 @@ from ..services.local_peaks import (
 from ..services.key_area import DEFAULT_KEY_HALF_LIFE, KEY_HALF_LIFE_MESSAGE, check_key_half_life
 from ..services.background import BACKGROUND_MESSAGE, DEFAULT_BACKGROUND, background_color, check_background
 from ..services.glow_trails import DEFAULT_GLOW, DEFAULT_TRAIL, GLOW_MESSAGE, TRAIL_MESSAGE, GlowTrails, check_glow, check_trail
-from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, recent_note_data
+from ..services.recent_notes import DEFAULT_HALF_LIFE, HALF_LIFE_MESSAGE, check_half_life, key_areas, recent_note_data
 from ..services.rhythm_circles import rhythm_angles
+from ..services.harmonograph import (
+    BUFFERS_MESSAGE as HARMONOGRAPH_BUFFERS_MESSAGE,
+    DEFAULT_BUFFERS as DEFAULT_HARMONOGRAPH_BUFFERS,
+    DEFAULT_TONE_HALF_LIFE,
+    TONE_HALF_LIFE_MESSAGE,
+    HarmonographData,
+    check_harmonograph_buffers,
+)
 from ..services.sandbox import SandboxData
 from ..services.spirograph import (
     DEFAULT_FADE as DEFAULT_SPIROGRAPH_FADE,
@@ -471,6 +479,29 @@ def _parse_key_half_life(text: str | None, sent: bool) -> float:
         raise HTTPException(status_code=400, detail=KEY_HALF_LIFE_MESSAGE) from None
 
 
+def _parse_tone_half_life(text: str | None, sent: bool) -> float:
+    """The requested Tone half-life of the Harmonograph, in seconds: how fast the energy votes (the tonal centre) fade. Not sent means
+    the default (16, as the Key half-life); anything sent must be a whole number of seconds from 1 to 60 (an empty text, a word, a
+    fraction and ``nan`` are refused too), or the answer is a 400. Parsed for every image type."""
+    if text is None and not sent:
+        return DEFAULT_TONE_HALF_LIFE
+    try:
+        return check_key_half_life(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=TONE_HALF_LIFE_MESSAGE) from None
+
+
+def _parse_harmonograph_buffers(text: str | None, sent: bool) -> int:
+    """The requested Trail buffers of the Harmonograph. Not sent means the default (6); anything sent must be a whole number from 4
+    to 8, or the answer is a 400 with the message of the setting. Parsed for every image type."""
+    if text is None and not sent:
+        return DEFAULT_HARMONOGRAPH_BUFFERS
+    try:
+        return check_harmonograph_buffers(float(text or ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=HARMONOGRAPH_BUFFERS_MESSAGE) from None
+
+
 def _parse_background(text: str | None, sent: bool) -> str:
     """The requested background (feature 050): ``"default"`` (also when not sent) or a color as lowercase ``#rrggbb``.
     Anything else is a 400 with the message of the setting, before the file is read. Parsed and echoed for every image type;
@@ -631,6 +662,8 @@ def create_job(
     vote_limit: str | None = Form(None),
     half_life: str | None = Form(None),
     key_half_life: str | None = Form(None),
+    tone_half_life: str | None = Form(None),
+    harmonograph_buffers: str | None = Form(None),
     background: str | None = Form(None),
     glow: str | None = Form(None),
     trail: str | None = Form(None),
@@ -662,6 +695,8 @@ def create_job(
     # vote_limit (feature 047) is accepted and ignored since feature 055: the rhythm reading has no vote limit
     half_life_value = _parse_half_life(half_life, "half_life" in sent)
     key_half_life_value = _parse_key_half_life(key_half_life, "key_half_life" in sent)
+    tone_half_life_value = _parse_tone_half_life(tone_half_life, "tone_half_life" in sent)
+    harmonograph_buffers_value = _parse_harmonograph_buffers(harmonograph_buffers, "harmonograph_buffers" in sent)
     background_value = _parse_background(background, "background" in sent)
     glow_value = _parse_glow_trail(glow, "glow" in sent, DEFAULT_GLOW, check_glow, GLOW_MESSAGE)
     trail_value = _parse_glow_trail(trail, "trail" in sent, DEFAULT_TRAIL, check_trail, TRAIL_MESSAGE)
@@ -749,6 +784,15 @@ def create_job(
         if image_type_value == "rhythm-circles":
             peaks = measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE)
             rhythm = rhythm_angles(peaks, fps, frames, result.frames, left, right)  # the reading comes from the 60 ms windows and the waveform, not the frames
+        # the Harmonograph: the beat (the local peaks, with the minimum distance of the request) and the two key areas only (not the
+        # rest of the recent-note data), the signature votes fading at the Key half-life and the energy votes at the Tone half-life
+        harmonograph = None
+        if image_type_value == "harmonograph":
+            harmonograph = HarmonographData(
+                key=key_areas(result.frames, left, right, file_rate, fps, frames, key_half_life_value, tone_half_life_value),
+                beat=measure_local_peaks(left, right, file_rate, peak_distance_value, DEFAULT_PROMINENCE).frame_positions(fps, frames),
+                frame_rate=fps,
+            )
         # the sandbox gets everything: the local peaks (one measurement), the beat and the Rhythm Circles angles from them, and the
         # recent-note data of Energy graphs (with the two half-lives of the request)
         sandbox = None
@@ -803,6 +847,8 @@ def create_job(
                 if image_type_value == "music-character"
                 else None
             ),
+            harmonograph=harmonograph,
+            harmonograph_buffers=harmonograph_buffers_value,
             sandbox=sandbox,  # the sandbox: everything measured above
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
@@ -849,6 +895,8 @@ def create_job(
         "spirograph_loud_inside": spirograph_settings_value.loud_inside,
         "half_life": half_life_value,
         "key_half_life": key_half_life_value,
+        "tone_half_life": tone_half_life_value,
+        "harmonograph_buffers": harmonograph_buffers_value,
         "background": background_value,
         "glow": glow_value,
         "trail": trail_value,

@@ -30,12 +30,14 @@ interfere and fade, and the water is colored by the colormap and lit from the up
 start sends out a widening train of crests (long crests ahead, fine ones behind), and every wave reflects upside down off the edges
 of the picture, which is the whole drumhead (``membrane.py``, ``membrane_gpu.py``). ``music-character`` (feature 054) is three
 bars for how tonal, percussive and rhythmic the music is at each moment, each colored by the colormap from its start (not at all) to
-its end (strongly) (``music_character.py``). ``sandbox`` is a place to try out graphs: it is handed the note values, the
+its end (strongly) (``music_character.py``). ``harmonograph`` is a harmonograph: a curve drawn by two pendulums for each
+axis, tuned by the two leading pitch names of the tonal centre and the two leading key signatures of the key area, swelling with
+the beat and leaving a fading trail through a ring of 4 to 8 buffers (``harmonograph.py``). ``sandbox`` is a place to try out graphs: it is handed the note values, the
 recent-note data, the local peaks, the beat and the Rhythm Circles angles, and draws only the background until its
 ``draw_frame()`` is filled in (``sandbox.py``); nothing else depends on it. (Tiles,
 blended tiles, circles, circles paint and concentric, the first five kinds of picture, were removed in feature 040.)
 
-No data processing: this module only holds the names of the fifteen kinds of picture (``IMAGE_TYPES``), the default and
+No data processing: this module only holds the names of the sixteen kinds of picture (``IMAGE_TYPES``), the default and
 the check of a name; the map of how each kind is made from an uploaded file is the pipeline overview below.
 
 Pipeline overview:
@@ -80,6 +82,9 @@ Pipeline overview:
                  percussive bursts of a short-time spectrum of the two channels, and the fit of ``rhythm_templates.rhythm_reading()``,
                  feature 055) - a ``MusicCharacterData``: ``CharacterLevels`` ``(frames, 3)``. Needs the ANALYZE windows, the two
                  channels and the Response time. Music Character.
+               * KEY (harmonograph): ``recent_notes.key_areas()`` - only the ``KeyAreaData`` of ENERGY (the starts, their
+                 amounts and ``key_area.key_area_data()``), with the Key half-life for the signature row and the Tone half-life
+                 for the energy row; with BEAT, a ``harmonograph.HarmonographData``.
                * ALL (sandbox): the local peaks once (``local_peaks.measure_local_peaks()``), then BEAT and RHYTHM from them
                  and ENERGY - a ``sandbox.SandboxData``.
     AVERAGE  - ``frame_rendering.average_frames()`` - ``NoteStrengths`` ``(frames, 88)``: the mean of the windows each
@@ -267,6 +272,17 @@ Pipeline overview:
         5. ``music_character.write_music_character_frames()`` - the background and the labels once, then
            ``music_character.draw_bars()`` for each frame: three bars in the colormap's colors of Tonal, Percussive and Rhythmic:
            ``Pictures``.
+    harmonograph - MEASURE: BEAT and KEY. Settings that apply: the Trail buffers (4 to 8), the Key half-life, the Tone half-life,
+    the Minimum distance (Local peaks), the colormap and the background (black by default). Draws from its measurements, not from
+    the AVERAGE values.
+      DRAW: ``harmonograph.write_frames_harmonograph()`` - the colormap table (darkest first) and the background once, the trail
+            buffers ``TrailBuffers`` ``(buffers, height, width)``, then for each frame in order (``harmonograph.draw_frame()``):
+        1. ``harmonograph.curve_points()`` - two ``PixelCoordinates`` ``(buffers, width)``: the copies of the curve of the four
+           pendulum frequencies over the next frames, sized by the beat.
+        2. ``Harmonograph.mask()`` - ``PaintMask`` ``(height, width)``; ``Harmonograph.paint()`` paints it into the frame's buffer
+           (plus 0.9 of the other buffers) and fades the others.
+        3. ``Harmonograph.picture()`` - ``Pictures``: the colors of that buffer; then ``Harmonograph.retune()`` moves the
+           frequencies toward the frame's leading pitches (``harmonograph.drift_toward()``).
     sandbox - MEASURE: ALL (the local peaks, BEAT, RHYTHM and ENERGY). Settings that apply: the colormap, the background; the
     Minimum distance, the Decay half-life and the Key half-life shape the data but are not shown on the page for it.
       DRAW: ``sandbox.write_frames_sandbox()`` - the colormap table and the background once, then ``sandbox.draw_frame()`` for each
@@ -297,6 +313,7 @@ IMAGE_TYPES = (
     "ripples",
     "membrane",
     "music-character",
+    "harmonograph",
     "sandbox",
 )
 DEFAULT_IMAGE_TYPE = "contour"

@@ -82,7 +82,7 @@ class SandboxState:
     # reverse colormap that gets darker
     if np.sum(colors[0]) > np.sum(colors[colors.shape[0] - 1]):
       self.colors = colors[::-1]
-    self.speed_run = False
+    self.speed_run = True
     self.initial_color = np.round(colors.shape[0] / SandboxState.HISTORY_COUNT)
     self.speed_checks = []
     self.speed_checks.append(0.25 * self.frame_count)
@@ -115,9 +115,8 @@ class SandboxState:
           
     return rv
   def bufferReduce(self):
-    np.clip(self.picture_buffer[self.history_index], 0, 255)
     for i in range(SandboxState.HISTORY_COUNT - 1):
-      hindex = (self.history_index + i + i) % SandboxState.HISTORY_COUNT
+      hindex = (self.history_index + i + 1) % SandboxState.HISTORY_COUNT
       self.picture_buffer[hindex] *= self.reduce_value
     
   
@@ -155,14 +154,15 @@ class SandboxState:
       return False
     return True
   def write_color(self, y, x, color, size):
-    buf = self.picture_buffer[self.history_index]
+    buf = self.picture_buffer[self.history_index]    
     for ix in range(size):
       for iy in range(size):
-        if self.range_check(y, x, iy, ix):          
+        if self.range_check(y, x, iy, ix):
+          curcolor = color   
           for bii in range(SandboxState.HISTORY_COUNT - 1):
             bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
-            color += self.color_weight * self.picture_buffer[bix][y + iy, x + ix]
-          buf[y + iy, x + ix] = min(self.max_color_index, color)
+            curcolor = color + self.color_weight * self.picture_buffer[bix][y + iy, x + ix]
+          buf[y + iy, x + ix] = min(self.max_color_index, curcolor)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate

@@ -30,8 +30,8 @@ def served(client, job):
 
 
 def test_it_is_the_thirteenth_of_the_fourteen_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[12] == TYPE and len(IMAGE_TYPES) == 15  # Music Character (feature 054) came after it
-    assert TYPE_MESSAGE.endswith("spirograph, ripples, membrane, music-character, sandbox.")
+    assert IMAGE_TYPES[12] == TYPE and len(IMAGE_TYPES) == 16  # Music Character (feature 054) came after it
+    assert TYPE_MESSAGE.endswith("spirograph, ripples, membrane, music-character, harmonograph, sandbox.")
 
 
 def test_membrane_with_no_other_field_makes_frames_and_reports_the_defaults(client):

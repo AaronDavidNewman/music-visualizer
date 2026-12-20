@@ -53,6 +53,14 @@ import {
   HALF_LIFE_RANGE,
   DEFAULT_KEY_HALF_LIFE,
   KEY_HALF_LIFE_RANGE,
+  DEFAULT_HARMONOGRAPH_BUFFERS,
+  HARMONOGRAPH_BUFFERS_RANGE,
+  validateHarmonographBuffers,
+  formatHarmonographBuffers,
+  DEFAULT_TONE_HALF_LIFE,
+  TONE_HALF_LIFE_RANGE,
+  validateToneHalfLife,
+  formatToneHalfLife,
   DEFAULT_SPIROGRAPH_HISTORY,
   DEFAULT_SPIROGRAPH_NOTES,
   SPIROGRAPH_FADE_RANGE,
@@ -179,6 +187,8 @@ import {
   musicCharacterResponseHelp,
   halfLifeHelp,
   keyHalfLifeHelp,
+  toneHalfLifeHelp,
+  harmonographBuffersHelp,
   spirographHistoryHelp,
   spirographNotesHelp,
   waveCountHelp,
@@ -257,6 +267,8 @@ const membraneLifetime = ref<number>(DEFAULT_MEMBRANE_LIFETIME); // how long a t
 const membraneSpread = ref<number>(DEFAULT_MEMBRANE_SPREAD); // how fast a train of crests widens
 const musicCharacterResponse = ref<number>(DEFAULT_MUSIC_CHARACTER_RESPONSE); // the seconds the bars of Music Character look back over (feature 054)
 const halfLife = ref<number>(DEFAULT_HALF_LIFE); // the decay half-life of the recent notes of Energy graphs, in seconds (feature 048)
+const toneHalfLife = ref<number>(DEFAULT_TONE_HALF_LIFE); // the half-life of the energy votes of the Harmonograph, in seconds
+const harmonographBuffers = ref<number>(DEFAULT_HARMONOGRAPH_BUFFERS); // the trail buffers of the Harmonograph
 const keyHalfLife = ref<number>(DEFAULT_KEY_HALF_LIFE); // the half-life of the key votes of Energy graphs, in seconds (feature 049)
 const extraNotes = ref<number>(DEFAULT_EXTRA_NOTES); // the Extra notes k of the seven pictures that take the n loudest notes (feature 044)
 const exportObj = ref<boolean>(DEFAULT_EXPORT_OBJ); // the export of 3D files of Contour and Chromatic Wireframe (feature 045)
@@ -306,6 +318,8 @@ const membraneSpreadError = computed(() => validateMembraneSpread(membraneSpread
 const musicCharacterResponseError = computed(() => validateMusicCharacterResponse(musicCharacterResponse.value));
 const halfLifeError = computed(() => validateHalfLife(halfLife.value));
 const keyHalfLifeError = computed(() => validateKeyHalfLife(keyHalfLife.value));
+const toneHalfLifeError = computed(() => validateToneHalfLife(toneHalfLife.value));
+const harmonographBuffersError = computed(() => validateHarmonographBuffers(harmonographBuffers.value));
 // n, the number of notes of the chosen picture, limits k; the error only counts for the pictures that use the setting
 const heldCount = computed(() => heldNotesCount(imageType.value, polarNotes.value, polychordNotes.value, spirographNotes.value, ripplesSources.value, membraneSources.value));
 const extraNotesError = computed(() => (usesHeldNotes(imageType.value) ? validateExtraNotes(extraNotes.value, heldCount.value) : null));
@@ -340,6 +354,8 @@ const canSubmit = computed(
     !spirographFadeError.value &&
     !halfLifeError.value &&
     !keyHalfLifeError.value &&
+    !toneHalfLifeError.value &&
+    !harmonographBuffersError.value &&
     !extraNotesError.value &&
     !ripplesSourcesError.value &&
     !ripplesLifetimeError.value &&
@@ -352,7 +368,7 @@ const canSubmit = computed(
 
 // The groups (feature 020). The group of the chosen image type follows the Image type group; a control the type does not use is not
 // shown. Every value stays in its ref, so it is kept when a group is folded or the type is changed, and is still sent.
-const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"];
+const TYPE_GROUP_IDS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character", "harmonograph"];
 const shownGroups = computed(() => groupsFor(imageType.value));
 const typeGroup = computed(() => shownGroups.value.find((id) => TYPE_GROUP_IDS.includes(id)));
 const showImageSmoothing = computed(() => shownGroups.value.includes("image-smoothing"));
@@ -402,6 +418,8 @@ const typeGroupProblem = computed(
     (inTypeGroup("music-character-response") && !!musicCharacterResponseError.value) ||
     (inTypeGroup("half-life") && !!halfLifeError.value) ||
     (inTypeGroup("key-half-life") && !!keyHalfLifeError.value) ||
+    (inTypeGroup("tone-half-life") && !!toneHalfLifeError.value) ||
+    (inTypeGroup("harmonograph-buffers") && !!harmonographBuffersError.value) ||
     (inTypeGroup("wave-count") && !!waveCountError.value),
 );
 const noteLayoutProblem = computed(() => !!noteLayoutError.value);
@@ -445,6 +463,8 @@ function onSubmit() {
     musicCharacterResponse: musicCharacterResponse.value,
     halfLife: halfLife.value,
     keyHalfLife: keyHalfLife.value,
+    toneHalfLife: toneHalfLife.value,
+    harmonographBuffers: harmonographBuffers.value,
     background: backgroundValue.value,
     glow: glow.value,
     trail: trail.value,
@@ -848,6 +868,24 @@ function onSubmit() {
         <small v-if="musicCharacterResponseError" class="error">{{ musicCharacterResponseError }}</small>
       </div>
 
+      <div v-if="inTypeGroup('harmonograph-buffers')" class="field">
+        <div class="field-head">
+          <label for="harmonograph-buffers">Trail buffers</label>
+          <InfoPopover label="trail buffers" :text="harmonographBuffersHelp" />
+          <output class="slider-value" for="harmonograph-buffers">{{ formatHarmonographBuffers(harmonographBuffers) }}</output>
+        </div>
+        <input
+          id="harmonograph-buffers"
+          v-model.number="harmonographBuffers"
+          type="range"
+          :min="HARMONOGRAPH_BUFFERS_RANGE.min"
+          :max="HARMONOGRAPH_BUFFERS_RANGE.max"
+          :step="HARMONOGRAPH_BUFFERS_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="harmonographBuffersError" class="error">{{ harmonographBuffersError }}</small>
+      </div>
+
       <div v-if="inTypeGroup('half-life')" class="field">
         <div class="field-head">
           <label for="half-life">Decay half-life</label>
@@ -882,6 +920,24 @@ function onSubmit() {
           :disabled="busy"
         />
         <small v-if="keyHalfLifeError" class="error">{{ keyHalfLifeError }}</small>
+      </div>
+
+      <div v-if="inTypeGroup('tone-half-life')" class="field">
+        <div class="field-head">
+          <label for="tone-half-life">Tone half-life</label>
+          <InfoPopover label="tone half-life" :text="toneHalfLifeHelp" />
+          <output class="slider-value" for="tone-half-life">{{ formatToneHalfLife(toneHalfLife) }}</output>
+        </div>
+        <input
+          id="tone-half-life"
+          v-model.number="toneHalfLife"
+          type="range"
+          :min="TONE_HALF_LIFE_RANGE.min"
+          :max="TONE_HALF_LIFE_RANGE.max"
+          :step="TONE_HALF_LIFE_RANGE.step"
+          :disabled="busy"
+        />
+        <small v-if="toneHalfLifeError" class="error">{{ toneHalfLifeError }}</small>
       </div>
 
       <div v-if="inTypeGroup('decay-rate')" class="field">

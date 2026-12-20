@@ -33,8 +33,8 @@ def pictures(client, job):
 
 
 def test_it_is_the_last_of_the_fourteen_image_types_and_the_message_lists_them():
-    assert IMAGE_TYPES[-2] == TYPE and len(IMAGE_TYPES) == 15
-    assert TYPE_MESSAGE.endswith("ripples, membrane, music-character, sandbox.")
+    assert IMAGE_TYPES[-3] == TYPE and len(IMAGE_TYPES) == 16
+    assert TYPE_MESSAGE.endswith("ripples, membrane, music-character, harmonograph, sandbox.")
 
 
 def test_it_makes_frames_of_three_bars_in_the_colormap_and_reports_the_default(client):

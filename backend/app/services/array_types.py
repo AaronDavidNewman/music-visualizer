@@ -956,6 +956,30 @@ LineLayer = npt.NDArray[np.float32]
 #   Made by: `glow_trails.compose`, `glow_trails.fade` and `glow_trails.glow`.
 PictureOffsets = npt.NDArray[np.float32]
 
+# --- Harmonograph ------------------------------------------------------------------------------------------------------
+
+# PixelCoordinates: the pixels of the points of the copies of a Harmonograph curve.
+#   Shape: ``(copies, width)``: one row for each copy of the curve, from the largest to the smallest; one column for each point
+#          (one point for each column of the picture).
+#   Meaning: the column (for x) or the row (for y) of each point, a whole number counted from the left or the top; it may lie
+#            outside the picture.
+#   Made by: ``harmonograph.curve_points``.
+PixelCoordinates = npt.NDArray[np.int32]
+
+# PaintMask: which pixels a Harmonograph curve paints in a frame.
+#   Shape: ``(height, width)``: rows from the top, columns from the left.
+#   Meaning: True where a pen square of a copy of the curve covers the pixel.
+#   Made by: ``harmonograph.Harmonograph.mask``.
+PaintMask = npt.NDArray[np.bool_]
+
+# TrailBuffers: the trail buffers of the Harmonograph, used in turn.
+#   Shape: ``(buffers, height, width)``: one picture of numbers for each buffer (4 to 8), rows from the top, columns from the left.
+#   Meaning: the number of each pixel, 0 to 255, float32: the place in the colormap where it is 1 or more, the background below.
+#            A painted pixel gets 256 / buffers plus 0.9 of what the other buffers hold there; every frame, each buffer but the
+#            one drawn into keeps 0.9 of its numbers.
+#   Made by: ``harmonograph.Harmonograph``.
+TrailBuffers = npt.NDArray[np.float32]
+
 # --- Ripples (feature 052) -------------------------------------------------------------------------------------------
 
 # SourcePlaces: where each note's waves start in a Ripples picture.

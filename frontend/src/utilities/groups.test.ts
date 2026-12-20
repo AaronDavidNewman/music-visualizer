@@ -25,11 +25,12 @@ const EXPECTED: Record<string, string[]> = {
   ripples: [...COMMON_TOP, "ripples-sources", "ripples-lifetime", "extra-notes"], // feature 052: no beat, no background (the water fills the picture), no glow
   membrane: [...COMMON_TOP, "membrane-sources", "membrane-lifetime", "membrane-spread", "extra-notes"], // feature 053: as Ripples, with the Spread
   "music-character": [...COMMON_TOP, "music-character-response", ...BACKGROUND], // feature 054: the Response time; no held notes, no beat
+  harmonograph: [...COMMON_TOP, "harmonograph-buffers", "key-half-life", "tone-half-life", "peak-distance", ...BACKGROUND], // the trail buffers and the half-lives of the two key areas; the beat sizes the curve
   sandbox: [...COMMON_TOP, ...BACKGROUND], // a place to try out graphs: no settings of its own
 };
 
 describe("the groups", () => {
-  it("are the twenty-four groups of the data model, with their titles and controls in order", () => {
+  it("are the twenty-five groups of the data model, with their titles and controls in order", () => {
     expect(GROUPS.map((g) => [g.id, g.title, [...g.controls]])).toEqual([
       ["analysis", "Analysis", ["window-size", "frame-rate"]],
       ["colormap", "Colormap", ["colormap"]],
@@ -45,6 +46,7 @@ describe("the groups", () => {
       ["ripples", "Ripples", ["ripples-sources", "ripples-lifetime"]],
       ["membrane", "Membrane", ["membrane-sources", "membrane-lifetime", "membrane-spread"]],
       ["music-character", "Music Character", ["music-character-response"]],
+      ["harmonograph", "Harmonograph", ["harmonograph-buffers", "key-half-life", "tone-half-life"]],
       ["energy-graphs", "Energy graphs", ["half-life", "key-half-life"]],
       ["held-notes", "Held notes", ["extra-notes"]],
       ["obj-export", "3D export", ["export-obj"]],
@@ -75,7 +77,7 @@ describe("the groups shown for each image type", () => {
     if (type === "contour" || type === "chromatic-wireframe") want.push("obj-export"); // feature 045: the two pictures with the 3D export
     if (type === "decay" || type === "decay-exp" || type === "polar-chords") want.push("note-layout");
     if (type === "contour") want.push("local-peaks");
-    if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "polycurve" || type === "spirograph") want.push("concentric-peaks");
+    if (type === "decay" || type === "decay-exp" || type === "polar-chords" || type === "chromatic-decay" || type === "chromatic-wireframe" || type === "rhythm-circles" || type === "polychord" || type === "polycurve" || type === "spirograph" || type === "harmonograph") want.push("concentric-peaks");
     if (type === "contour") want.push("image-smoothing");
     if (type === "polychord" || type === "polycurve" || type === "spirograph") want.push("glow-trails"); // feature 051
     if (type !== "contour" && type !== "ripples" && type !== "membrane") want.push("background"); // feature 050: last, for every picture but Contour (and Ripples and Membrane, features 052 and 053)
@@ -365,9 +367,10 @@ describe("the groups of Energy graphs (features 034 and 048)", () => {
     expect(groupOf("half-life", "energy-graphs")).toBe("energy-graphs");
   });
 
-  it("show the Decay half-life and the Key half-life for no other type", () => {
+  it("show the Decay half-life for no other type, and the Key half-life only for the Harmonograph as well", () => {
     for (const type of TYPES.filter((t) => t !== "energy-graphs")) expect(groupOf("half-life", type), type).toBeUndefined();
-    for (const type of TYPES.filter((t) => t !== "energy-graphs")) expect(groupOf("key-half-life", type), type).toBeUndefined();
+    for (const type of TYPES.filter((t) => t !== "energy-graphs" && t !== "harmonograph")) expect(groupOf("key-half-life", type), type).toBeUndefined();
+    expect(groupOf("key-half-life", "harmonograph")).toBe("harmonograph");
     expect(groupOf("key-half-life", "energy-graphs")).toBe("energy-graphs");
   });
 

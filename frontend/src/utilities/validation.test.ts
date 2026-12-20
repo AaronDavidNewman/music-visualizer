@@ -47,6 +47,15 @@ import {
   validateImageType,
   validateThreshold,
   validateWindowSize,
+  isHarmonographType,
+  HARMONOGRAPH_BUFFERS_RANGE,
+  DEFAULT_HARMONOGRAPH_BUFFERS,
+  validateHarmonographBuffers,
+  formatHarmonographBuffers,
+  TONE_HALF_LIFE_RANGE,
+  DEFAULT_TONE_HALF_LIFE,
+  validateToneHalfLife,
+  formatToneHalfLife,
 } from "./validation";
 
 describe("window sizes", () => {
@@ -133,7 +142,7 @@ describe("threshold", () => {
 describe("image type", () => {
   const values = IMAGE_TYPES.map((t) => t.value as string);
 
-  it("offers Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane, Music Character and Sandbox in that order and starts at contour", () => {
+  it("offers Contour, Decay, Decay Exp, Polar Chords, Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe, Polychord, Polycurve, Spirograph, Ripples, Membrane, Music Character, Harmonograph and Sandbox in that order and starts at contour", () => {
     expect(IMAGE_TYPES.map((t) => [t.value, t.label])).toEqual([
       ["contour", "Contour"],
       ["decay", "Decay"],
@@ -149,6 +158,7 @@ describe("image type", () => {
       ["ripples", "Ripples"],
       ["membrane", "Membrane"],
       ["music-character", "Music Character"],
+      ["harmonograph", "Harmonograph"],
       ["sandbox", "Sandbox"],
     ]);
     expect(DEFAULT_IMAGE_TYPE).toBe("contour");
@@ -168,7 +178,7 @@ describe("image type", () => {
   });
 
   it.each(["", "Contour", "contour ", " contour", "contours", "gradient", "contour,decay", "Decay", "decay ", "decays", "decay_exp", "decayexp", "Decay-Exp", "decay-exp ", "decay-", "polar_chords", "polarchords", "Polar-Chords", "polar-chords ", "polar-", "energy_graphs", "energygraphs", "Energy-Graphs", "energy-graphs ", "energy-", "chromatic_decay", "chromaticdecay", "Chromatic-Decay", "chromatic-decay ", "chromatic", "rhythm_circles", "rhythm-circles ", "Rhythm-Circles"])("rejects %j", (v) => {
-    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.");
+    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, harmonograph, sandbox.");
   });
 
   it.each(["tiles", "blended", "circles", "circles_paint", "concentric"])("rejects %j, one of the five kinds of picture that were removed", (v) => {
@@ -658,12 +668,12 @@ describe("Rhythm Circles (feature 038)", () => {
 describe("Chromatic Wireframe (feature 039)", () => {
   it("is the eighth image type, with the label Chromatic Wireframe, and is accepted", () => {
     expect(IMAGE_TYPES[7]).toEqual({ value: "chromatic-wireframe", label: "Chromatic Wireframe" });
-    expect(IMAGE_TYPES).toHaveLength(15);
+    expect(IMAGE_TYPES).toHaveLength(16);
     expect(validateImageType("chromatic-wireframe")).toBeNull();
   });
 
   it.each(["chromatic_wireframe", "chromaticwireframe", "Chromatic-Wireframe", "chromatic-wireframe ", " chromatic-wireframe", "wireframe", "chromatic-wire", "CHROMATIC-WIREFRAME"])("refuses the near miss %j", (v) => {
-    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.");
+    expect(validateImageType(v)).toBe("The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, harmonograph, sandbox.");
   });
 
   it("uses the settings of Chromatic Decay: the Local peaks always, and none of the grid, layout, beat, decay, wave or blend settings", () => {
@@ -699,15 +709,15 @@ import {
 } from "./validation";
 
 describe("Polychord (feature 042)", () => {
-  it("is the ninth of the fifteen image types, with the label Polychord, and is accepted", () => {
+  it("is the ninth of the sixteen image types, with the label Polychord, and is accepted", () => {
     expect(IMAGE_TYPES[8]).toEqual({ value: "polychord", label: "Polychord" });
-    expect(IMAGE_TYPES).toHaveLength(15);
+    expect(IMAGE_TYPES).toHaveLength(16);
     expect(validateImageType("polychord")).toBeNull();
   });
 
   it.each(["Polychord", "poly-chord", "poly_chord", "polychord ", " polychord", "chord", "POLYCHORD"])("refuses the near miss %j", (v) => {
     expect(validateImageType(v)).toBe(
-      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.",
+      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, harmonograph, sandbox.",
     );
   });
 
@@ -845,16 +855,16 @@ import {
 } from "./validation";
 
 describe("Spirograph (feature 046)", () => {
-  it("is the eleventh of the fifteen image types, with the label Spirograph, and is accepted", () => {
+  it("is the eleventh of the sixteen image types, with the label Spirograph, and is accepted", () => {
     expect(IMAGE_TYPES[10]).toEqual({ value: "spirograph", label: "Spirograph" });
-    expect(IMAGE_TYPES).toHaveLength(15);
+    expect(IMAGE_TYPES).toHaveLength(16);
     expect(validateImageType("spirograph")).toBeNull();
     expect(imageTypeLabel("spirograph")).toBe("Spirograph");
   });
 
   it.each(["Spirograph", "spiro", "spirograph ", " spirograph", "spiro-graph", "SPIROGRAPH"])("refuses the near miss %j", (v) => {
     expect(validateImageType(v)).toBe(
-      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, sandbox.",
+      "The image type must be one of contour, decay, decay-exp, polar-chords, energy-graphs, chromatic-decay, rhythm-circles, chromatic-wireframe, polychord, polycurve, spirograph, ripples, membrane, music-character, harmonograph, sandbox.",
     );
   });
 
@@ -990,7 +1000,7 @@ describe("the Background (feature 050)", () => {
   });
 
   it("is used by every picture but Contour", () => {
-    expect([...BACKGROUND_TYPES]).toEqual(["decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "rhythm-circles", "chromatic-wireframe", "polychord", "polycurve", "spirograph", "music-character", "sandbox"]);
+    expect([...BACKGROUND_TYPES]).toEqual(["decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "rhythm-circles", "chromatic-wireframe", "polychord", "polycurve", "spirograph", "music-character", "harmonograph", "sandbox"]);
     expect(hasBackground("contour")).toBe(false);
     expect(hasBackground("nonsense")).toBe(false);
     expect(hasBackground("polychord")).toBe(true);
@@ -1051,7 +1061,7 @@ import {
 } from "./validation";
 
 describe("Ripples (feature 052)", () => {
-  it("is the twelfth of the fifteen image types, with the label Ripples, and has no background", () => {
+  it("is the twelfth of the sixteen image types, with the label Ripples, and has no background", () => {
     expect(ALL_TYPES[11]).toEqual({ value: "ripples", label: "Ripples" });
     expect(isRipplesType("ripples")).toBe(true);
     expect(isRipplesType("spirograph")).toBe(false);
@@ -1109,7 +1119,7 @@ import {
 } from "./validation";
 
 describe("Membrane (feature 053)", () => {
-  it("is the thirteenth of the fifteen image types, with the label Membrane, has no background or glow and holds its notes", () => {
+  it("is the thirteenth of the sixteen image types, with the label Membrane, has no background or glow and holds its notes", () => {
     expect(ALL_TYPES[12]).toEqual({ value: "membrane", label: "Membrane" });
     expect(isMembraneType("membrane")).toBe(true);
     expect(isMembraneType("ripples")).toBe(false);
@@ -1166,8 +1176,39 @@ import {
   validateMusicCharacterResponse,
 } from "./validation";
 
+describe("Harmonograph", () => {
+  it("is the fifteenth of the sixteen image types, just before the Sandbox, with a background but no glow, and holds no notes", () => {
+    expect(ALL_TYPES[ALL_TYPES.length - 2]).toEqual({ value: "harmonograph", label: "Harmonograph" });
+    expect(hasBackgroundOf("harmonograph")).toBe(true);
+    expect(hasGlowTrailsOf("harmonograph")).toBe(false);
+    expect(usesHeldNotesOf("harmonograph")).toBe(false);
+    expect(isHarmonographType("harmonograph")).toBe(true);
+    expect(isHarmonographType("sandbox")).toBe(false);
+  });
+
+  it("takes 4 to 8 trail buffers, 6 by default, with the backend's message", () => {
+    expect(HARMONOGRAPH_BUFFERS_RANGE).toEqual({ min: 4, max: 8, step: 1 });
+    expect(DEFAULT_HARMONOGRAPH_BUFFERS).toBe(6);
+    for (const ok of [4, 6, 8, "5"]) expect(validateHarmonographBuffers(ok), String(ok)).toBeNull();
+    for (const bad of [3, 9, 6.5, "", "abc", Number.NaN]) {
+      expect(validateHarmonographBuffers(bad), String(bad)).toBe("The Harmonograph trail buffers must be a whole number from 4 to 8.");
+    }
+    expect(formatHarmonographBuffers(6)).toBe("6 buffers");
+  });
+
+  it("takes a tone half-life of 1 to 60 whole seconds, 16 by default, with the backend's message", () => {
+    expect(TONE_HALF_LIFE_RANGE).toEqual({ min: 1, max: 60, step: 1 });
+    expect(DEFAULT_TONE_HALF_LIFE).toBe(16);
+    for (const ok of [1, 16, 60]) expect(validateToneHalfLife(ok), String(ok)).toBeNull();
+    for (const bad of [0, 61, 2.5, "", "abc"]) {
+      expect(validateToneHalfLife(bad), String(bad)).toBe("The tone half-life must be a whole number of seconds from 1 to 60.");
+    }
+    expect(formatToneHalfLife(16)).toBe("16 s");
+  });
+});
+
 describe("Sandbox", () => {
-  it("is the last of the fifteen image types, with the label Sandbox, has a background but no glow and holds no notes", () => {
+  it("is the last of the sixteen image types, with the label Sandbox, has a background but no glow and holds no notes", () => {
     expect(ALL_TYPES[ALL_TYPES.length - 1]).toEqual({ value: "sandbox", label: "Sandbox" });
     expect(hasBackgroundOf("sandbox")).toBe(true);
     expect(hasGlowTrailsOf("sandbox")).toBe(false);
@@ -1177,9 +1218,9 @@ describe("Sandbox", () => {
 });
 
 describe("Music Character (feature 054)", () => {
-  it("is the fourteenth of the fifteen image types, with the label Music Character, has a background but no glow and holds no notes", () => {
-    expect(ALL_TYPES[ALL_TYPES.length - 2]).toEqual({ value: "music-character", label: "Music Character" });
-    expect(ALL_TYPES).toHaveLength(15);
+  it("is the fourteenth of the sixteen image types, with the label Music Character, has a background but no glow and holds no notes", () => {
+    expect(ALL_TYPES[ALL_TYPES.length - 3]).toEqual({ value: "music-character", label: "Music Character" });
+    expect(ALL_TYPES).toHaveLength(16);
     expect(isMusicCharacterType("music-character")).toBe(true);
     expect(isMusicCharacterType("membrane")).toBe(false);
     expect(hasBackgroundOf("music-character")).toBe(true);

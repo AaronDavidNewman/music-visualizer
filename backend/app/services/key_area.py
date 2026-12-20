@@ -322,9 +322,14 @@ def key_levels(votes: ArrayLike) -> KeyLevels:
     return np.divide(totals, best, out=np.zeros_like(totals), where=best > 0)
 
 
-def key_area_data(times: ArrayLike, amounts: ArrayLike, values: ArrayLike, moments: ArrayLike, half_life: float) -> KeyAreaData:
+def key_area_data(
+    times: ArrayLike, amounts: ArrayLike, values: ArrayLike, moments: ArrayLike, half_life: float, energy_half_life: float | None = None
+) -> KeyAreaData:
     """The two key areas at every frame (the module's order of operations). Window ``w`` of ``values`` stands for the moment
     ``(w + 0.5) * WINDOW_SECONDS``, the middle of its 60 ms.
+
+    ``half_life`` is the Key half-life of both rows; ``energy_half_life``, when given, is a half-life of its own for the energy
+    row (the Tone half-life of the Harmonograph), checked the same way.
 
     Arrays:
         ``times``: ``ArrayLike`` ``(starts,)`` - the seconds of the starts, not decreasing (``StartTimes``).
@@ -336,6 +341,7 @@ def key_area_data(times: ArrayLike, amounts: ArrayLike, values: ArrayLike, momen
         A ``KeyAreaData`` with the ``KeyVotes`` ``(frames, 12)`` and ``KeyLevels`` ``(frames, 12)`` of both rows.
     """
     life = check_key_half_life(half_life)
+    energy_life = life if energy_half_life is None else check_key_half_life(energy_half_life)
     start_times = _times(times, "start times")
     adds = _float_array(amounts, "amounts", 2, NOTES) if np.size(amounts) else np.zeros((start_times.shape[0], NOTES))
     if adds.shape[0] != start_times.shape[0]:
@@ -343,5 +349,5 @@ def key_area_data(times: ArrayLike, amounts: ArrayLike, values: ArrayLike, momen
     strengths: NoteStrengths = _float_array(values, "note strengths", 2, NOTES) if np.size(values) else np.zeros((0, NOTES))
     window_times = (np.arange(strengths.shape[0]) + 0.5) * WINDOW_SECONDS
     signature = frame_votes(start_times, fade_votes(start_times, signature_points(pitch_counts(adds)), life), moments, life)
-    energy = frame_votes(window_times, fade_votes(window_times, pitch_energy(strengths), life), moments, life)
+    energy = frame_votes(window_times, fade_votes(window_times, pitch_energy(strengths), energy_life), moments, energy_life)
     return KeyAreaData(signature, energy, key_levels(signature), key_levels(energy))

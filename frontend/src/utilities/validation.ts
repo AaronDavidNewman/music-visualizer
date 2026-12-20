@@ -61,7 +61,8 @@ export function formatThresholdSummary(value: number): string {
  * counterclockwise as bars of a polar bar graph), Energy graphs, Chromatic Decay, Rhythm Circles, Chromatic Wireframe and Polychord (feature 042: the loudest notes as a rosette
  * of links that bend by the circle of fifths), Polycurve (Polychord with each link a smooth curve through the corners), Spirograph (feature 046: the loudest notes of the last frames as spirograph curves, a circle rolling inside a circle), Ripples
  * (feature 052: the notes as wave sources on lit water, drawn on the graphics card) and Membrane (feature 053: the same sources on a struck drumhead whose
- * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is), and Sandbox (a place to try out
+ * edges, the edges of the picture, reflect the waves) and Music Character (feature 054: three bars for how tonal, percussive and rhythmic the music is), Harmonograph (a curve of two pendulums for each axis
+ * tuned by the key areas, swelling with the beat and leaving a fading trail), and Sandbox (a place to try out
  * graphs in the backend's sandbox.py: it is handed every measurement and draws only the background until it is filled in).
  * (Tiles, Blended tiles, Circles, Circles paint and Concentric were removed in feature 040.)
  */
@@ -80,6 +81,7 @@ export const IMAGE_TYPES = [
   { value: "ripples", label: "Ripples" },
   { value: "membrane", label: "Membrane" },
   { value: "music-character", label: "Music Character" },
+  { value: "harmonograph", label: "Harmonograph" },
   { value: "sandbox", label: "Sandbox" },
 ] as const;
 export const DEFAULT_IMAGE_TYPE = "contour";
@@ -666,6 +668,43 @@ export function validateMusicCharacterResponse(value: string | number): string |
 
 /** The readout beside the slider and the summary item: "4 s". */
 export function formatMusicCharacterResponse(value: number): string {
+  return `${value} s`;
+}
+
+/** Whether the picture is the Harmonograph: a curve of two pendulums for each axis, tuned by the key areas, with a fading trail. */
+export function isHarmonographType(imageType: string): boolean {
+  return imageType === "harmonograph";
+}
+
+/** Trail buffers of the Harmonograph: how many pictures of the trail are used in turn, a whole number from 4 to 8 (more: a longer, thicker trail). */
+export const HARMONOGRAPH_BUFFERS_RANGE = { min: 4, max: 8, step: 1 } as const;
+export const DEFAULT_HARMONOGRAPH_BUFFERS = 6;
+
+const harmonographBuffersMessage = `The Harmonograph trail buffers must be a whole number from ${HARMONOGRAPH_BUFFERS_RANGE.min} to ${HARMONOGRAPH_BUFFERS_RANGE.max}.`;
+
+/** Returns an error message, or null when the Trail buffers are a whole number from 4 to 8 (the backend's message). */
+export function validateHarmonographBuffers(value: string | number): string | null {
+  return validateWhole(value, HARMONOGRAPH_BUFFERS_RANGE.min, HARMONOGRAPH_BUFFERS_RANGE.max, harmonographBuffersMessage);
+}
+
+/** The readout beside the slider and the summary item: "6 buffers". */
+export function formatHarmonographBuffers(value: number): string {
+  return `${value} buffers`;
+}
+
+/** Tone half-life of the Harmonograph: the seconds in which the energy votes (the tonal centre) halve, a whole number from 1 to 60, as the Key half-life. */
+export const TONE_HALF_LIFE_RANGE = { min: 1, max: 60, step: 1 } as const;
+export const DEFAULT_TONE_HALF_LIFE = 16;
+
+const toneHalfLifeMessage = `The tone half-life must be a whole number of seconds from ${TONE_HALF_LIFE_RANGE.min} to ${TONE_HALF_LIFE_RANGE.max}.`;
+
+/** Returns an error message, or null when the Tone half-life is a whole number from 1 to 60 (the backend's message). */
+export function validateToneHalfLife(value: string | number): string | null {
+  return validateWhole(value, TONE_HALF_LIFE_RANGE.min, TONE_HALF_LIFE_RANGE.max, toneHalfLifeMessage);
+}
+
+/** The readout beside the slider and the summary item: "16 s". */
+export function formatToneHalfLife(value: number): string {
   return `${value} s`;
 }
 

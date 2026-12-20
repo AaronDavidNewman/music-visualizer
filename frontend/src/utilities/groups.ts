@@ -1,4 +1,4 @@
-import { beatColoringApplies, gridSettingsApply, hasBackground, hasGlowTrails, isChromaticType, isEnergyType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
+import { beatColoringApplies, gridSettingsApply, hasBackground, hasGlowTrails, isChromaticType, isEnergyType, isHarmonographType, isPolarType, isPolychordType, isRhythmType, isRingsType, isSpirographType, noteLayoutApplies, usesHeldNotes, usesObjExport } from "./validation";
 
 /**
  * The groups of the settings form (feature 020): which groups there are, what is in each, which are shown for an image type, and
@@ -39,6 +39,8 @@ export const GROUPS: readonly GroupDefinition[] = [
   { id: "membrane", title: "Membrane", controls: ["membrane-sources", "membrane-lifetime", "membrane-spread"] },
   // Music Character (feature 054): how many seconds of music the three bars look back over
   { id: "music-character", title: "Music Character", controls: ["music-character-response"] },
+  // the Harmonograph: the trail buffers, and the half-lives of the two key areas that tune its pendulums (the Key half-life is the control of Energy graphs)
+  { id: "harmonograph", title: "Harmonograph", controls: ["harmonograph-buffers", "key-half-life", "tone-half-life"] },
   // Energy graphs (feature 048): the Decay half-life of the recent notes, and (feature 049) the Key half-life of the key votes, in seconds
   { id: "energy-graphs", title: "Energy graphs", controls: ["half-life", "key-half-life"] },
   // the Extra notes (feature 044) of the seven pictures that take the n loudest notes: one setting, in a group of its own after the group of the type
@@ -59,7 +61,7 @@ export const GROUPS: readonly GroupDefinition[] = [
 ];
 
 /** The ids of the groups that belong to one image type: exactly one of them follows the Image type group. */
-const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character"];
+const TYPE_GROUPS = ["contour", "decay", "decay-exp", "polar-chords", "energy-graphs", "chromatic-decay", "chromatic-wireframe", "polychord", "spirograph", "ripples", "membrane", "music-character", "harmonograph"];
 
 const byId = new Map(GROUPS.map((g) => [g.id, g]));
 
@@ -86,7 +88,7 @@ export function groupsFor(imageType: string): string[] {
   if (usesObjExport(imageType)) ids.push("obj-export");
   if (noteLayoutApplies(imageType)) ids.push("note-layout");
   if (beatColoringApplies(imageType)) ids.push("local-peaks");
-  if (isRingsType(imageType) || isPolarType(imageType) || isChromaticType(imageType) || isRhythmType(imageType) || isPolychordType(imageType) || isSpirographType(imageType)) ids.push("concentric-peaks");
+  if (isRingsType(imageType) || isPolarType(imageType) || isChromaticType(imageType) || isRhythmType(imageType) || isPolychordType(imageType) || isSpirographType(imageType) || isHarmonographType(imageType)) ids.push("concentric-peaks");
   if (gridSettingsApply(imageType)) ids.push("image-smoothing");
   if (hasGlowTrails(imageType)) ids.push("glow-trails"); // feature 051: Spirograph and Polychord, before Background
   if (hasBackground(imageType)) ids.push("background"); // feature 050: last, for every picture but Contour

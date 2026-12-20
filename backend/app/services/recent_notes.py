@@ -46,7 +46,7 @@ Order of operations:
     8. The two key areas from the same starts and amounts and from the windows - ``key_area.key_area_data()`` - a
        ``KeyAreaData`` (``KeyVotes`` ``(frames, 12)`` and ``KeyLevels`` ``(frames, 12)`` for the signature row and for the
        energy row); everything in a ``RecentNoteData`` (``recent_note_data()``, which the job calls once for an Energy graphs
-       job).
+       job). ``key_areas()`` makes only steps 2, 3 and 8, with a half-life of its own for each row (the Harmonograph).
 """
 
 import math
@@ -427,11 +427,7 @@ def recent_note_data(
     """
     life = check_half_life(half_life)
     key_life = check_key_half_life(key_half_life)
-    if isinstance(frame_rate, (bool, np.bool_)) or not isinstance(frame_rate, numbers.Real) or not math.isfinite(frame_rate) or frame_rate <= 0:
-        raise ValueError("The frame rate must be a positive number.")
-    count = int(frames)
-    if count < 0:
-        raise ValueError("The number of frames must not be negative.")
+    count = _frame_count(frame_rate, frames)
     times, picks, owners, spans = start_moments(values, left, right, sample_rate)
     amounts = start_amounts(values, note_rises(values, spans), picks, owners, times.shape[0])
     moments = (np.arange(count) + 0.5) / float(frame_rate)
@@ -439,3 +435,46 @@ def recent_note_data(
     sections = frame_sections(section_bounds(window_energy(values)), moments)
     reference = peak_reference(recent, sections, frame_rate)
     return RecentNoteData(recent, reference, color_levels(recent, reference), key_area_data(times, amounts, values, moments, key_life))
+
+
+def _frame_count(frame_rate: float, frames: int) -> int:
+    """``frames`` as a whole number, once the frame rate is checked to be a positive number and ``frames`` not negative."""
+    if isinstance(frame_rate, (bool, np.bool_)) or not isinstance(frame_rate, numbers.Real) or not math.isfinite(frame_rate) or frame_rate <= 0:
+        raise ValueError("The frame rate must be a positive number.")
+    count = int(frames)
+    if count < 0:
+        raise ValueError("The number of frames must not be negative.")
+    return count
+
+
+def key_areas(
+    values: ArrayLike,
+    left: ArrayLike,
+    right: ArrayLike,
+    sample_rate: float,
+    frame_rate: float,
+    frames: int,
+    key_half_life: float = DEFAULT_KEY_HALF_LIFE,
+    tone_half_life: float | None = None,
+) -> KeyAreaData:
+    """Only the two key areas of :func:`recent_note_data` (steps 2, 3 and 8 of the module's order of operations), for a picture
+    that needs nothing else: the recent values, the sections and the reference are not made.
+
+    ``key_half_life`` is the half-life of the signature votes and ``tone_half_life`` that of the energy votes (the tonal centre);
+    without ``tone_half_life`` both rows fade at ``key_half_life``, as in :func:`recent_note_data`.
+
+    Arrays:
+        ``values``: ``ArrayLike`` ``(windows, 88)`` - the strength of each note in each 60 ms window after the noise floor
+            (``NoteStrengths``).
+        ``left``, ``right``: ``ArrayLike`` ``(samples,)`` - the two channels of the file as read (``RawSamples``).
+
+    Returns:
+        A ``KeyAreaData`` with ``KeyVotes`` ``(frames, 12)`` and ``KeyLevels`` ``(frames, 12)`` for both rows.
+    """
+    key_life = check_key_half_life(key_half_life)
+    tone_life = key_life if tone_half_life is None else check_key_half_life(tone_half_life)
+    count = _frame_count(frame_rate, frames)
+    times, picks, owners, spans = start_moments(values, left, right, sample_rate)
+    amounts = start_amounts(values, note_rises(values, spans), picks, owners, times.shape[0])
+    moments = (np.arange(count) + 0.5) / float(frame_rate)
+    return key_area_data(times, amounts, values, moments, key_life, tone_life)
