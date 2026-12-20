@@ -155,14 +155,13 @@ class SandboxState:
     return True
   def write_color(self, y, x, color, size):
     buf = self.picture_buffer[self.history_index]    
-    for ix in range(size):
-      for iy in range(size):
-        if self.range_check(y, x, iy, ix):
-          curcolor = color   
-          for bii in range(SandboxState.HISTORY_COUNT - 1):
-            bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
-            curcolor = color + self.color_weight * self.picture_buffer[bix][y + iy, x + ix]
-          buf[y + iy, x + ix] = min(self.max_color_index, curcolor)
+    for ix in range(x.shape[0] - 1):
+      for iy in range(y.shape[0] - 1):
+        curcolor = color   
+        for bii in range(SandboxState.HISTORY_COUNT - 1):
+          bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
+          curcolor = color + self.color_weight * self.picture_buffer[bix][y[iy], x[ix]]
+        buf[y[iy], x[ix]] = min(self.max_color_index, curcolor)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate
@@ -179,31 +178,21 @@ class SandboxState:
     ampcoff = self.height / 10
     beatampx = beatampy = ampcoff*2 + ampcoff * amp
     tim = np.linspace(self.frame_to_time(frame, frame_rate), 
-      self.frame_to_time(frame + SandboxState.HISTORY_COUNT, frame_rate), self.width)
+      self.frame_to_time(frame + SandboxState.HISTORY_COUNT, frame_rate), self.height)
     func1 = np.sin(self.upperAngle(0) * tim)
     func2 = np.sin(self.lowerAngle(0) * tim)
     func3 = np.sin(self.upperAngle(1) * tim)
     func4 = np.sin(self.lowerAngle(1) * tim)
-    xshapes = []
-    yshapes = []
     for z in range(SandboxState.HISTORY_COUNT):
-      xs = self.xoffset + np.int32(beatampx * func1 + 
-            0.5*beatampx * func2)
-      ys = self.yoffset + np.int32(beatampy * func3 + 
-        0.5*beatampy * func4)
-      xshapes.append(xs)
-      yshapes.append(ys)
+      xs = np.round(self.xoffset + np.int32(beatampx * func1 + 
+            0.5*beatampx * func2))
+      ys = np.round(self.yoffset + np.int32(beatampy * func3 + 
+        0.5*beatampy * func4))
       beatampx *= 0.9
-      beatampy *= 0.9
-
-    for z in range(len(xshapes)):
-      xs = xshapes[z]
-      ys = yshapes[z]
-      size = len(xshapes) - z
-      for t in range(xs.shape[0]):
-        # color = buf[ys[t],xs[t]]
-        self.write_color(ys[t], xs[t], 
-          self.initial_color, size)
+      beatampy *= 0.9    
+      size = SandboxState.HISTORY_COUNT - z
+      self.write_color(ys, xs, 
+        self.initial_color, size)
     return buf
 
 
