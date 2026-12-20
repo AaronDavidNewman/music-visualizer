@@ -154,14 +154,19 @@ class SandboxState:
       return False
     return True
   def write_color(self, y, x, color, size):
-    buf = self.picture_buffer[self.history_index]    
-    for ix in range(x.shape[0] - 1):
-      for iy in range(y.shape[0] - 1):
-        curcolor = color   
-        for bii in range(SandboxState.HISTORY_COUNT - 1):
-          bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
-          curcolor = color + self.color_weight * self.picture_buffer[bix][y[iy], x[ix]]
-        buf[y[iy], x[ix]] = min(self.max_color_index, curcolor)
+    buf = self.picture_buffer[self.history_index]
+    points = np.unique(np.stack((x, y)).T, axis=0)
+    for ix in range(points.shape[0]):
+      point = points[ix]
+      for bii in range(SandboxState.HISTORY_COUNT - 1):
+        bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
+        curcolor = color + self.color_weight * self.picture_buffer[bix][point[1], point[0]]
+      for sx in range((size // 2) + 1):
+          px = min(point[1] + sx, self.width - 1)
+          py = min(point[0] + sx, self.height - 1)
+          buf[py, px] = min(self.max_color_index, curcolor)
+          buf[point[1], px] = min(self.max_color_index, curcolor)
+          buf[py, point[0]] = min(self.max_color_index, curcolor)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate
