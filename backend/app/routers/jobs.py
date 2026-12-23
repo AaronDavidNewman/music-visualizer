@@ -35,7 +35,9 @@ Order of operations:
        Chromatic Wireframe only) one OBJ file for each frame in its ``obj`` folder.
     8. Record the frame rate - ``render.json`` in the same folder - for the video that is made later.
     9. On any failure remove everything the job made (``_remove_job()``) and answer with the message; on success answer
-       with the settings used and the address of the frames (and of the 3D files, when they were made).
+       with the settings used, the render time (``render_seconds``: the seconds from reading the saved file to the last frame
+       written, steps 2 to 8; the upload itself is not counted) and the address of the frames (and of the 3D files, when they
+       were made).
     10. (Later, ``get_obj()``) pack the OBJ files of a job into one ZIP - ``obj_export.zip_obj_files()`` - in the output
        folder, on the first request.
 """
@@ -45,6 +47,7 @@ import logging
 import math
 import re
 import shutil
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -731,6 +734,7 @@ def create_job(
         audio_path.parent.mkdir(parents=True, exist_ok=True)
         _save_upload(file, audio_path)
 
+        started = time.perf_counter()  # the render time counts from here: the upload is the network's time, not the server's
         file_rate, left, right = read_wav(audio_path, display_name=file_name)
         samples = left.shape[0]
         if samples == 0:
@@ -853,6 +857,7 @@ def create_job(
         )
         # The video made from these frames later (feature 029) needs the frame rate, and the frames do not hold it.
         (frames_dir / "render.json").write_text(json.dumps({"frame_rate": fps}), encoding="utf-8")
+        render_seconds = round(time.perf_counter() - started, 2)
     except HTTPException:
         _remove_job(job_id)
         raise
@@ -869,6 +874,7 @@ def create_job(
         "file_name": file_name,
         "sample_rate": file_rate,
         "duration_seconds": samples / file_rate,
+        "render_seconds": render_seconds,
         "window_size": window,
         "frame_rate": fps,
         "frame_count": frames,

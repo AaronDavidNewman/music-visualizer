@@ -75,6 +75,9 @@ def test_submission_creates_frames_in_separate_dirs(client):
     assert job["file_name"] == "song.wav"
     assert job["sample_rate"] == SR
     assert job["duration_seconds"] == pytest.approx(2.0)
+    # the render time: the seconds the server took from reading the file to the last frame, to a hundredth
+    assert isinstance(job["render_seconds"], float) and 0.0 <= job["render_seconds"] < 120.0
+    assert job["render_seconds"] == round(job["render_seconds"], 2)
     assert job["window_size"] == 4096
     assert job["frame_rate"] == 30
     assert job["frame_count"] == math.ceil(2.0 * 30) == 60

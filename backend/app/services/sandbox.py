@@ -113,6 +113,8 @@ class SandboxState:
     for i in range(SandboxState.HISTORY_COUNT - 1):
       hindex = (self.history_index + i + 1) % SandboxState.HISTORY_COUNT
       self.picture_buffer[hindex] *= self.reduce_value
+      # offarg = np.argwhere(self.picture_buffer[hindex] < 1)
+      # self.picture_buffer[hindex][offarg[:, 0], offarg[:, 1]] = 0
     
   
   def speed_run_skip(self, frame: int):
@@ -148,23 +150,6 @@ class SandboxState:
     if y + iy >= self.height or y < 0 or x + ix >= self.width or x < 0:
       return False
     return True
-  def write_color(self, y, x, color, size):
-    buf = self.picture_buffer[self.history_index]
-    points = np.unique(np.stack((y, x)).T, axis=0)
-
-    for ix in range(points.shape[0]):
-      point = points[ix]
-      for bii in range(SandboxState.HISTORY_COUNT - 1):
-        bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
-        curcolor = color + self.color_weight * self.picture_buffer[bix][point[0], point[1]]
-      px = min(point[1], self.width - 1)
-      py = min(point[0], self.height - 1)
-      buf[py, px] = min(self.max_color_index, curcolor)
-      for sx in range((size // 2) + 1):
-        for sy in range((size // 2) + 1):
-          px = min(point[1] + sx, self.width - 1)
-          py = min(point[0] + sy, self.height - 1)
-          buf[py, px] = min(self.max_color_index, curcolor)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate
@@ -187,7 +172,7 @@ class SandboxState:
     func3 = np.sin(self.upperAngle(1) * tim)
     func4 = np.sin(self.lowerAngle(1) * tim)
     margin = SandboxState.HISTORY_COUNT
-    for z in range(SandboxState.HISTORY_COUNT):
+    for z in range(SandboxState.HISTORY_COUNT * 2):
       penpoints = []
       xs = np.minimum(np.round(self.xoffset + np.int32(beatampx * func1 + 
             0.5*beatampx * func2)), self.width - margin)
@@ -195,11 +180,11 @@ class SandboxState:
         0.5*beatampy * func4)), self.height - margin)
       size = SandboxState.HISTORY_COUNT - z
       points = np.unique(np.stack((xs, ys)).T, axis=0)
-      ogpoints = np.copy(points)
-      for xx in range(size // 2 + 1)      :
-        for yy in range(size // 2 + 1):
-          points = np.concatenate((points, np.array((ogpoints[:, 0] + yy, ogpoints[:, 1] + xx)).T))
-      points = np.unique(points, axis = 0)
+      # ogpoints = np.copy(points)
+      # for xx in range(size // 2 + 1):
+      #   for yy in range(size // 2 + 1):
+      #    points = np.concatenate((points, np.array((ogpoints[:, 0] + yy, ogpoints[:, 1] + xx)).T))
+      # points = np.unique(points, axis = 0)
       hvals = np.zeros(points.shape[0])
       for h in range(SandboxState.HISTORY_COUNT - 1):
         hix = (self.history_index + h + 1) % SandboxState.HISTORY_COUNT
@@ -210,8 +195,8 @@ class SandboxState:
       buf[points[:, 1], points[:, 0]] = \
         np.minimum(buf[points[:, 1], points[:, 0]] + hvals  + self.initial_color, self.max_color_index)
 
-      beatampx *= 0.9
-      beatampy *= 0.9    
+      beatampx *= 0.95
+      beatampy *= 0.95    
       #self.write_color(ys, xs, 
       #  self.initial_color, size)
     return buf

@@ -93,7 +93,7 @@ def test_the_number_of_notes_is_checked_before_the_file_is_read(client):
 def test_the_response_has_the_usual_keys_and_the_number_of_notes(client):
     job = post(client, tiny(), note_count="24").json()
     assert set(job) == {
-        "job_id", "file_name", "sample_rate", "duration_seconds", "window_size", "frame_rate", "frame_count",
+        "job_id", "file_name", "sample_rate", "duration_seconds", "render_seconds", "window_size", "frame_rate", "frame_count",
         "threshold", "image_type", "colormap", "resolution", "note_count",
         "interpolate", "gaussian", "beat_coloring", "peak_distance", "note_layout", "decay_rate", "wave_count", "polar_notes", "polychord_notes", "polychord_min_copies", "polychord_max_copies", "polychord_rotation", "spirograph_notes", "spirograph_history", "spirograph_fade", "spirograph_loud_inside", "half_life", "key_half_life", "tone_half_life", "harmonograph_buffers", "background", "glow", "trail", "ripples_sources", "ripples_lifetime", "membrane_sources", "membrane_lifetime", "membrane_spread", "music_character_response", "extra_notes", "export_obj", "obj_url", "decay_low", "decay_medium", "decay_high", "decay_saturated", "step_samples", "window_count", "frame_url_template",
     }  # fmt: skip

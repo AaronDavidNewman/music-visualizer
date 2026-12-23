@@ -3,6 +3,8 @@ export interface JobResult {
   file_name: string;
   sample_rate: number;
   duration_seconds: number;
+  /** The seconds the server took to make the frames, from reading the saved file to the last frame written (the upload is not counted). */
+  render_seconds: number;
   window_size: number;
   frame_rate: number;
   frame_count: number;

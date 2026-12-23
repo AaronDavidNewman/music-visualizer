@@ -102,6 +102,7 @@ async function onSubmit(chosen: File, settings: JobSettings) {
           <h2>{{ result.file_name }}</h2>
           <ul class="summary">
             <li>Duration: {{ result.duration_seconds.toFixed(2) }} s</li>
+            <li>Render time: {{ result.render_seconds.toFixed(1) }} s</li>
             <li>Sample rate: {{ result.sample_rate }} Hz</li>
             <li>Window size: {{ result.window_size }}</li>
             <li>Frame rate: {{ result.frame_rate }} fps</li>

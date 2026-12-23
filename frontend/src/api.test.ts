@@ -208,6 +208,7 @@ describe("the video request (feature 029)", () => {
     frame_count: 240,
     frame_rate: 24,
     duration_seconds: 10,
+    render_seconds: 3.25,
     url: `/api/jobs/${JOB.job_id}/video`,
   };
 
