@@ -82,7 +82,7 @@ class SandboxState:
     # reverse colormap that gets darker
     if np.sum(colors[0]) > np.sum(colors[colors.shape[0] - 1]):
       self.colors = colors[::-1]
-    self.speed_run = True
+    self.speed_run = False
     self.initial_color = np.round(colors.shape[0] / SandboxState.HISTORY_COUNT)
     self.speed_checks = []
     self.speed_checks.append(0.25 * self.frame_count)
@@ -101,17 +101,12 @@ class SandboxState:
       self.picture_buffer.append(buf)
         
   def get_render_buffer(self):
-    rv = np.empty((self.height, self.width, 3), dtype=np.uint8)
+    rv = np.full((self.height, self.width, 3), self.background, dtype=np.uint8)
     buf = self.picture_buffer[self.history_index]
-    for x in range(self.width):
-      for y in range(self.height):
-        try:
-          if buf[y, x] is None or buf[y, x] < 1:
-            rv[y, x] = self.background
-          else:
-            rv[y, x] = self.colors[np.uint8(min(buf[y, x], self.max_color_index))]
-        except Exception as e:
-          print(f'en error ah {e}')
+    pp = np.argwhere(buf >= 1)
+    for cix in range(pp.shape[0]):
+      z = pp[cix]
+      rv[z[0], z[1]] = self.colors[np.uint8(buf[z[0], z[1]])]
           
     return rv
   def bufferReduce(self):
@@ -155,18 +150,21 @@ class SandboxState:
     return True
   def write_color(self, y, x, color, size):
     buf = self.picture_buffer[self.history_index]
-    points = np.unique(np.stack((x, y)).T, axis=0)
+    points = np.unique(np.stack((y, x)).T, axis=0)
+
     for ix in range(points.shape[0]):
       point = points[ix]
       for bii in range(SandboxState.HISTORY_COUNT - 1):
         bix = (self.history_index + 1 + bii) % SandboxState.HISTORY_COUNT
-        curcolor = color + self.color_weight * self.picture_buffer[bix][point[1], point[0]]
+        curcolor = color + self.color_weight * self.picture_buffer[bix][point[0], point[1]]
+      px = min(point[1], self.width - 1)
+      py = min(point[0], self.height - 1)
+      buf[py, px] = min(self.max_color_index, curcolor)
       for sx in range((size // 2) + 1):
+        for sy in range((size // 2) + 1):
           px = min(point[1] + sx, self.width - 1)
-          py = min(point[0] + sx, self.height - 1)
+          py = min(point[0] + sy, self.height - 1)
           buf[py, px] = min(self.max_color_index, curcolor)
-          buf[point[1], px] = min(self.max_color_index, curcolor)
-          buf[py, point[0]] = min(self.max_color_index, curcolor)
 
   def frame_to_time(self, frame, frame_rate):
     return frame / frame_rate
@@ -183,21 +181,39 @@ class SandboxState:
     ampcoff = self.height / 10
     beatampx = beatampy = ampcoff*2 + ampcoff * amp
     tim = np.linspace(self.frame_to_time(frame, frame_rate), 
-      self.frame_to_time(frame + SandboxState.HISTORY_COUNT, frame_rate), self.height)
+      self.frame_to_time(frame + SandboxState.HISTORY_COUNT, frame_rate), self.width)
     func1 = np.sin(self.upperAngle(0) * tim)
     func2 = np.sin(self.lowerAngle(0) * tim)
     func3 = np.sin(self.upperAngle(1) * tim)
     func4 = np.sin(self.lowerAngle(1) * tim)
+    margin = SandboxState.HISTORY_COUNT
     for z in range(SandboxState.HISTORY_COUNT):
-      xs = np.round(self.xoffset + np.int32(beatampx * func1 + 
-            0.5*beatampx * func2))
-      ys = np.round(self.yoffset + np.int32(beatampy * func3 + 
-        0.5*beatampy * func4))
+      penpoints = []
+      xs = np.minimum(np.round(self.xoffset + np.int32(beatampx * func1 + 
+            0.5*beatampx * func2)), self.width - margin)
+      ys = np.minimum(np.round(self.yoffset + np.int32(beatampy * func3 + 
+        0.5*beatampy * func4)), self.height - margin)
+      size = SandboxState.HISTORY_COUNT - z
+      points = np.unique(np.stack((xs, ys)).T, axis=0)
+      ogpoints = np.copy(points)
+      for xx in range(size // 2 + 1)      :
+        for yy in range(size // 2 + 1):
+          points = np.concatenate((points, np.array((ogpoints[:, 0] + yy, ogpoints[:, 1] + xx)).T))
+      points = np.unique(points, axis = 0)
+      hvals = np.zeros(points.shape[0])
+      for h in range(SandboxState.HISTORY_COUNT - 1):
+        hix = (self.history_index + h + 1) % SandboxState.HISTORY_COUNT
+        hbuf = self.picture_buffer[hix]
+        hvals = hvals + \
+          hbuf[points[:, 1], points[:, 0]]
+
+      buf[points[:, 1], points[:, 0]] = \
+        np.minimum(buf[points[:, 1], points[:, 0]] + hvals  + self.initial_color, self.max_color_index)
+
       beatampx *= 0.9
       beatampy *= 0.9    
-      size = SandboxState.HISTORY_COUNT - z
-      self.write_color(ys, xs, 
-        self.initial_color, size)
+      #self.write_color(ys, xs, 
+      #  self.initial_color, size)
     return buf
 
 
